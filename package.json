@@ -1,12 +1,10 @@
 {
   "name": "petboss",
-  "version": "0.1.0",
-  "description": "监工小宠 PetBoss — 写实动态 Windows 桌面宠物（敲屏撞屏提醒、提肛跟练、一键整理桌面、自定义皮肤包）",
+  "version": "0.2.0",
   "private": true,
+  "description": "监工小宠 PetBoss - 写实动态 Windows 桌面宠物",
   "scripts": {
-    "tauri": "tauri",
-    "dev": "tauri dev",
-    "build": "tauri build"
+    "tauri": "tauri"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.0"

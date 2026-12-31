@@ -1,29 +1,90 @@
 mod desktop_org;
 mod skins;
 
-use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
-use std::thread;
-use std::time::Duration;
+use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, LogicalPosition, Manager, Position, WindowEvent};
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct HitRect {
+#[derive(Debug, Serialize, Clone)]
+pub struct ScreenInfo {
     pub x: f64,
     pub y: f64,
-    pub w: f64,
-    pub h: f64,
+    pub width: f64,
+    pub height: f64,
+    pub scale: f64,
 }
 
-struct HitRectsState(Arc<Mutex<Vec<HitRect>>>);
+#[derive(Debug, Serialize, Clone)]
+pub struct Point2D {
+    pub x: f64,
+    pub y: f64,
+}
 
 #[tauri::command]
-fn update_hit_rects(rects: Vec<HitRect>, state: State<'_, HitRectsState>) {
-    if let Ok(mut guard) = state.0.lock() {
-        *guard = rects;
+fn get_screen_info(app: AppHandle) -> ScreenInfo {
+    if let Some(win) = app.get_webview_window("main") {
+        if let Ok(Some(m)) = win.primary_monitor() {
+            let scale = m.scale_factor();
+            let pos = m.position();
+            let size = m.size();
+            return ScreenInfo {
+                x: pos.x as f64 / scale,
+                y: pos.y as f64 / scale,
+                width: size.width as f64 / scale,
+                height: size.height as f64 / scale,
+                scale,
+            };
+        }
     }
+    ScreenInfo {
+        x: 0.0,
+        y: 0.0,
+        width: 1280.0,
+        height: 720.0,
+        scale: 1.0,
+    }
+}
+
+#[tauri::command]
+fn get_pet_pos(app: AppHandle) -> Point2D {
+    if let Some(win) = app.get_webview_window("main") {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        if let Ok(pos) = win.outer_position() {
+            return Point2D {
+                x: pos.x as f64 / scale,
+                y: pos.y as f64 / scale,
+            };
+        }
+    }
+    Point2D { x: 40.0, y: 400.0 }
+}
+
+#[tauri::command]
+fn move_pet_window(app: AppHandle, x: f64, y: f64) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_position(Position::Logical(LogicalPosition::new(x, y)));
+    }
+}
+
+#[tauri::command]
+fn open_settings_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+#[tauri::command]
+fn send_pet_command(app: AppHandle, action: String, payload: serde_json::Value) {
+    let _ = app.emit(
+        "pet-cmd",
+        serde_json::json!({
+            "action": action,
+            "payload": payload
+        }),
+    );
 }
 
 #[tauri::command]
@@ -44,33 +105,15 @@ fn is_fullscreen_busy() -> bool {
     false
 }
 
-#[cfg(target_os = "windows")]
-fn get_cursor_pos() -> Option<(f64, f64)> {
-    unsafe {
-        use windows_sys::Win32::Foundation::POINT;
-        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
-        let mut pt = POINT { x: 0, y: 0 };
-        if GetCursorPos(&mut pt) != 0 {
-            return Some((pt.x as f64, pt.y as f64));
-        }
-    }
-    None
-}
-
-#[cfg(not(target_os = "windows"))]
-fn get_cursor_pos() -> Option<(f64, f64)> {
-    None
-}
-
 pub fn run() {
-    let hit_rects = Arc::new(Mutex::new(Vec::<HitRect>::new()));
-    let hit_rects_for_thread = hit_rects.clone();
-
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(HitRectsState(hit_rects))
         .invoke_handler(tauri::generate_handler![
-            update_hit_rects,
+            get_screen_info,
+            get_pet_pos,
+            move_pet_window,
+            open_settings_window,
+            send_pet_command,
             is_fullscreen_busy,
             desktop_org::scan_desktop_files,
             desktop_org::organize_desktop_files,
@@ -78,13 +121,45 @@ pub fn run() {
             skins::list_installed_skins,
             skins::import_skin_zip,
         ])
-        .setup(move |app| {
-            // 1. Build System Tray
-            let open_settings = MenuItem::with_id(app, "open_settings", "打开设置面板", true, None::<&str>)?;
-            let start_kegel = MenuItem::with_id(app, "start_kegel", "开始一起做提肛", true, None::<&str>)?;
-            let preview_org = MenuItem::with_id(app, "preview_org", "预览整理桌面", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "退出监工小宠", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_settings, &start_kegel, &preview_org, &quit_item])?;
+        .setup(|app| {
+            // 1. Keep settings window alive when clicking X (hide to tray instead of quitting)
+            if let Some(settings_win) = app.get_webview_window("settings") {
+                let settings_clone = settings_win.clone();
+                settings_win.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        api.prevent_close();
+                        let _ = settings_clone.hide();
+                    }
+                });
+            }
+
+            // 2. Position pet window cleanly near bottom-left of primary monitor on launch
+            if let Some(main_win) = app.get_webview_window("main") {
+                if let Ok(Some(m)) = main_win.primary_monitor() {
+                    let scale = m.scale_factor();
+                    let sw = m.size().width as f64 / scale;
+                    let sh = m.size().height as f64 / scale;
+                    let mx = m.position().x as f64 / scale;
+                    let my = m.position().y as f64 / scale;
+                    let start_x = mx + (sw * 0.15).max(40.0);
+                    let start_y = my + (sh - 348.0).max(40.0);
+                    let _ = main_win.set_position(Position::Logical(LogicalPosition::new(
+                        start_x, start_y,
+                    )));
+                }
+            }
+
+            // 3. Build System Tray
+            let open_settings =
+                MenuItem::with_id(app, "open_settings", "打开控制面板", true, None::<&str>)?;
+            let start_kegel =
+                MenuItem::with_id(app, "start_kegel", "开始一起做提肛", true, None::<&str>)?;
+            let knock_now =
+                MenuItem::with_id(app, "knock_now", "立刻敲屏提醒", true, None::<&str>)?;
+            let quit_item =
+                MenuItem::with_id(app, "quit", "退出监工小宠", true, None::<&str>)?;
+            let menu =
+                Menu::with_items(app, &[&open_settings, &start_kegel, &knock_now, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -96,13 +171,23 @@ pub fn run() {
             tray_builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open_settings" => {
-                        let _ = app.emit("tray-action", "open_settings");
+                        if let Some(w) = app.get_webview_window("settings") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                        }
                     }
                     "start_kegel" => {
-                        let _ = app.emit("tray-action", "start_kegel");
+                        let _ = app.emit(
+                            "pet-cmd",
+                            serde_json::json!({ "action": "kegel", "payload": {} }),
+                        );
                     }
-                    "preview_org" => {
-                        let _ = app.emit("tray-action", "preview_org");
+                    "knock_now" => {
+                        let _ = app.emit(
+                            "pet-cmd",
+                            serde_json::json!({ "action": "knock", "payload": {} }),
+                        );
                     }
                     "quit" => {
                         app.exit(0);
@@ -116,51 +201,14 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let _ = tray.app_handle().emit("tray-action", "open_settings");
+                        if let Some(w) = tray.app_handle().get_webview_window("settings") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                        }
                     }
                 })
                 .build(app)?;
-
-            // 2. Smart click-through polling loop on Windows (using inner_position + 6px pad)
-            if let Some(main_win) = app.get_webview_window("main") {
-                let _ = main_win.set_ignore_cursor_events(true);
-                let win_handle = main_win.clone();
-                thread::spawn(move || {
-                    let mut last_ignore = true;
-                    loop {
-                        thread::sleep(Duration::from_millis(30));
-                        if let Some((cx, cy)) = get_cursor_pos() {
-                            let scale = win_handle.scale_factor().unwrap_or(1.0);
-                            let (wx, wy) = win_handle
-                                .inner_position()
-                                .or_else(|_| win_handle.outer_position())
-                                .map(|p| (p.x as f64, p.y as f64))
-                                .unwrap_or((0.0, 0.0));
-                            let lx = (cx - wx) / scale;
-                            let ly = (cy - wy) / scale;
-                            let pad = 6.0;
-
-                            let over_ui = hit_rects_for_thread
-                                .lock()
-                                .map(|rects| {
-                                    rects.iter().any(|r| {
-                                        lx >= r.x - pad
-                                            && lx <= r.x + r.w + pad
-                                            && ly >= r.y - pad
-                                            && ly <= r.y + r.h + pad
-                                    })
-                                })
-                                .unwrap_or(false);
-
-                            let should_ignore = !over_ui;
-                            if should_ignore != last_ignore {
-                                let _ = win_handle.set_ignore_cursor_events(should_ignore);
-                                last_ignore = should_ignore;
-                            }
-                        }
-                    }
-                });
-            }
 
             Ok(())
         })

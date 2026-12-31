@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>监工小宠 PetBoss - 控制面板</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    input, select { user-select: text; -webkit-user-select: text; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .hidden { display: none !important; }
+
+    .container {
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .title-wrap { display: flex; align-items: center; gap: 9px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: #34d399; }
+    .title { margin: 0; font-size: 15px; font-weight: 700; }
+    .sub { margin: 2px 0 0; font-size: 11px; color: #94a3b8; }
+
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .pill-green {
+      font-size: 11px;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .muted { font-size: 11px; color: #94a3b8; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .flex-row { display: flex; align-items: center; gap: 7px; }
+    .flex-1 { flex: 1; min-width: 0; }
+
+    button {
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    button:active { transform: scale(0.98); }
+
+    .btn-sky { background: #0ea5e9; color: #020617; font-weight: 600; font-size: 12px; padding: 8px 10px; border-radius: 10px; width: 100%; }
+    .btn-sky:hover { background: #38bdf8; }
+    .btn-amber { flex: 1; background: #f59e0b; color: #020617; font-weight: 600; font-size: 12px; padding: 9px 10px; border-radius: 10px; }
+    .btn-amber:hover { background: #fbbf24; }
+    .btn-green { flex: 1; background: #10b981; color: #020617; font-weight: 600; font-size: 12px; padding: 8px 10px; border-radius: 10px; }
+    .btn-green:hover { background: #34d399; }
+
+    .btn-soft-sky { background: rgba(14, 165, 233, 0.2); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; font-size: 12px; padding: 8px 6px; border-radius: 10px; }
+    .btn-soft-sky:hover { background: rgba(14, 165, 233, 0.35); }
+    .btn-soft-rose { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(251, 113, 133, 0.35); color: #fecdd3; font-size: 12px; padding: 8px 6px; border-radius: 10px; }
+    .btn-soft-rose:hover { background: rgba(244, 63, 94, 0.35); }
+    .btn-soft-amber { background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a; font-size: 12px; padding: 8px 6px; border-radius: 10px; }
+    .btn-soft-amber:hover { background: rgba(245, 158, 11, 0.35); }
+    .btn-soft-green { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0; font-size: 12px; padding: 8px 10px; border-radius: 10px; }
+    .btn-soft-green:hover { background: rgba(16, 185, 129, 0.35); }
+    .btn-soft-indigo { background: rgba(99, 102, 241, 0.28); border: 1px solid rgba(129, 140, 248, 0.4); color: #e0e7ff; font-size: 12px; padding: 7px 10px; border-radius: 9px; white-space: nowrap; }
+    .btn-soft-indigo:hover { background: rgba(99, 102, 241, 0.42); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0; font-size: 12px; padding: 8px 10px; border-radius: 10px; white-space: nowrap; }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.18); }
+
+    .field {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      color: #f8fafc;
+      outline: none;
+    }
+    .field:focus { border-color: #38bdf8; }
+    .mini-box {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      padding: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .mini-box select {
+      background: #0f172a;
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      margin-top: 3px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .progress-track { width: 100%; height: 7px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #34d399; transition: width 0.25s ease; }
+
+    #task-queue-list { display: flex; flex-direction: column; gap: 6px; max-height: 110px; overflow-y: auto; }
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .task-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .task-time { font-family: Consolas, monospace; color: #7dd3fc; }
+    .task-del { background: transparent; color: #94a3b8; padding: 0 4px; font-size: 14px; }
+    .task-del:hover { color: #fda4af; }
+
+    #status-toast {
+      font-size: 12px;
+      color: #bae6fd;
+      background: rgba(14, 165, 233, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    /* Organize Modal */
+    #organize-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 90vh;
+    }
+    #org-preview-list {
+      max-height: 260px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .org-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #0f172a;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title-wrap">
+        <span class="dot"></span>
+        <div>
+          <h1 class="title">监工小宠 · PetBoss v0.2</h1>
+          <p class="sub">关掉本窗口不会退出小猫，右键小猫或点右下角托盘随时再开</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="status-toast" class="hidden"></div>
+
+    <!-- 1. Multi-Task Reminders -->
+    <div class="card">
+      <div class="sec-head">
+        <span>1. 任务提醒队列</span>
+        <label class="flex-row" style="font-size:11px;cursor:pointer;font-weight:400;">
+          <input id="chk-sound" type="checkbox" checked />
+          <span>开启真猫音效</span>
+        </label>
+      </div>
+      <div class="grid-3">
+        <button id="btn-knock" class="btn-soft-sky">🐾 立刻敲屏</button>
+        <button id="btn-slam" class="btn-soft-rose">💥 立刻撞屏</button>
+        <button id="btn-quick-kegel" class="btn-soft-amber"><span id="quick-kegel-label">🔥 一起提肛</span></button>
+      </div>
+      <input id="input-task" type="text" value="该喝水站起来活动一下啦！" class="field" />
+      <div class="grid-3">
+        <select id="select-delay" class="field">
+          <option value="5">5秒后</option>
+          <option value="60">1分钟后</option>
+          <option value="1800" selected>30分钟后</option>
+          <option value="3600">1小时后</option>
+        </select>
+        <select id="select-style" class="field">
+          <option value="knock">🐾 敲屏</option>
+          <option value="slam">💥 撞屏</option>
+          <option value="kegel" id="opt-style-kegel">🔥 一起提肛</option>
+        </select>
+        <select id="select-repeat" class="field">
+          <option value="once">仅一次</option>
+          <option value="daily">每天重复</option>
+        </select>
+      </div>
+      <button id="btn-set-timer" class="btn-sky">+ 添加到提醒队列</button>
+      <div id="task-queue-list"></div>
+    </div>
+
+    <!-- 2. Kegel Follow-Along -->
+    <div class="card">
+      <div class="sec-head">
+        <span id="kegel-title">2. 提肛运动跟练 + 打卡</span>
+        <span id="kegel-done-badge" class="pill-green">今日 0 / 4 组</span>
+      </div>
+      <div class="progress-track">
+        <div id="kegel-daily-bar" class="progress-fill" style="width:0%"></div>
+      </div>
+      <div class="grid-3">
+        <div class="mini-box">
+          <div class="muted">次数</div>
+          <select id="kegel-reps">
+            <option value="5">5 次</option>
+            <option value="10" selected>10 次</option>
+            <option value="15">15 次</option>
+          </select>
+        </div>
+        <div class="mini-box">
+          <div id="kegel-sq-label" class="muted">收紧</div>
+          <select id="kegel-squeeze-sec">
+            <option value="3" selected>3 秒</option>
+            <option value="4">4 秒</option>
+            <option value="5">5 秒</option>
+          </select>
+        </div>
+        <div class="mini-box">
+          <div class="muted">放松</div>
+          <select id="kegel-relax-sec">
+            <option value="3" selected>3 秒</option>
+            <option value="4">4 秒</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex-row">
+        <select id="select-kegel-loop" class="field flex-1">
+          <option value="0" selected>循环提醒：关闭</option>
+          <option value="3600">每 1 小时自动提醒</option>
+          <option value="7200">每 2 小时自动提醒</option>
+        </select>
+        <button id="btn-stealth-mode" class="btn-ghost">隐蔽模式：关</button>
+      </div>
+      <div id="kegel-loop-status" class="hidden" style="font-size:11px;color:#fcd34d;font-family:Consolas,monospace;"></div>
+      <div class="flex-row">
+        <button id="btn-kegel-start" class="btn-amber"><span id="kegel-start-label">开始一起做提肛</span></button>
+        <button id="btn-kegel-voice" class="btn-ghost">静音</button>
+      </div>
+    </div>
+
+    <!-- 3. Windows Desktop Organizer -->
+    <div class="card">
+      <div class="sec-head">
+        <span>3. Windows 桌面整理</span>
+        <span class="muted">自动保护快捷方式</span>
+      </div>
+      <div class="grid-2">
+        <button id="btn-organize" class="btn-soft-green">🧹 预览并整理桌面</button>
+        <button id="btn-undo-organize" class="btn-ghost">↩️ 撤销上次整理</button>
+      </div>
+    </div>
+
+    <!-- 4. Zone & Skins -->
+    <div class="card">
+      <div class="sec-head">
+        <span>4. 活动范围 & 皮肤包</span>
+        <button id="btn-toggle-patrol" class="btn-ghost" style="padding:4px 9px;font-size:11px;">暂停散步</button>
+      </div>
+      <select id="select-zone" class="field">
+        <option value="bottom-bar" selected>底部整条自由巡逻（默认）</option>
+        <option value="bottom-left">仅左下角活动</option>
+        <option value="bottom-right">仅右下角活动</option>
+        <option value="full">全屏自由乱逛</option>
+      </select>
+      <div class="flex-row">
+        <select id="select-skin" class="field flex-1">
+          <option value="default">内置：小奶橘监工</option>
+        </select>
+        <button id="btn-import-skin" class="btn-soft-indigo">导入皮肤包 (.zip)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Organize Preview Modal -->
+  <div id="organize-modal" class="hidden">
+    <div class="modal-card">
+      <div class="sec-head">
+        <span>🧹 整理桌面 · 预览确认</span>
+        <button id="btn-org-close" class="btn-ghost" style="padding:3px 8px;">✕</button>
+      </div>
+      <div class="muted">取消勾选不想移动的文件即可跳过；快捷方式 (.lnk/.url) 默认永久保护。</div>
+      <div id="org-preview-list"></div>
+      <div id="org-skip-summary" class="muted" style="word-break:break-all;"></div>
+      <div class="flex-row">
+        <button id="btn-org-cancel" class="btn-ghost flex-1">取消</button>
+        <button id="btn-org-confirm" class="btn-green">确认整理</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const isTauri = Boolean(window.__TAURI__ && window.__TAURI__.core);
+    const invoke = isTauri ? window.__TAURI__.core.invoke : async () => null;
+
+    let kegelStealth = false;
+    let kegelVoice = false;
+    let kegelSetsCompleted = 0;
+    const KEGEL_DAILY_GOAL = 4;
+    let kegelLoopInterval = null;
+    let kegelLoopRemaining = 0;
+    let isPatrolling = true;
+    let taskQueue = [];
+    let taskTicker = null;
+    let pendingDesktopFiles = [];
+    let installedSkins = [];
+
+    function sendCmd(action, payload = {}) {
+      invoke("send_pet_command", { action, payload }).catch(() => {});
+    }
+
+    let toastTimer = null;
+    function showToast(text) {
+      const el = document.getElementById("status-toast");
+      el.textContent = text;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+
+    function getKegelOpts(msg) {
+      return {
+        reps: parseInt(document.getElementById("kegel-reps").value, 10) || 10,
+        squeezeSec: parseInt(document.getElementById("kegel-squeeze-sec").value, 10) || 3,
+        relaxSec: parseInt(document.getElementById("kegel-relax-sec").value, 10) || 3,
+        stealth: kegelStealth,
+        voice: kegelVoice,
+        msg: msg || ""
+      };
+    }
+
+    function updateKegelProgressUI() {
+      document.getElementById("kegel-done-badge").textContent = `今日 ${kegelSetsCompleted} / ${KEGEL_DAILY_GOAL} 组`;
+      document.getElementById("kegel-daily-bar").style.width = `${Math.min(100, Math.round((kegelSetsCompleted / KEGEL_DAILY_GOAL) * 100))}%`;
+      try { localStorage.setItem("petboss_kegel", JSON.stringify({ date: new Date().toDateString(), count: kegelSetsCompleted })); } catch (e) {}
+    }
+
+    function applyStealthUI() {
+      document.getElementById("btn-stealth-mode").textContent = kegelStealth ? "隐蔽模式：开" : "隐蔽模式：关";
+      document.getElementById("kegel-title").textContent = kegelStealth ? "2. 专注呼吸训练 + 打卡" : "2. 提肛运动跟练 + 打卡";
+      document.getElementById("kegel-sq-label").textContent = kegelStealth ? "吸气" : "收紧";
+      document.getElementById("kegel-start-label").textContent = kegelStealth ? "开始呼吸放松" : "开始一起做提肛";
+      document.getElementById("quick-kegel-label").textContent = kegelStealth ? "✨ 呼吸放松" : "🔥 一起提肛";
+      document.getElementById("opt-style-kegel").textContent = kegelStealth ? "✨ 呼吸放松" : "🔥 一起提肛";
+    }
+
+    function renderTaskQueue() {
+      const box = document.getElementById("task-queue-list");
+      if (taskQueue.length === 0) {
+        box.innerHTML = '<div class="muted" style="text-align:center;padding:4px 0;">暂无待办提醒</div>';
+        return;
+      }
+      box.innerHTML = "";
+      taskQueue.forEach((t) => {
+        const row = document.createElement("div");
+        row.className = "task-row";
+        const tag = t.style === "knock" ? "🐾" : (t.style === "slam" ? "💥" : "🔥");
+        const m = String(Math.floor(t.remaining / 60)).padStart(2, "0");
+        const s = String(t.remaining % 60).padStart(2, "0");
+        row.innerHTML = `<div class="task-msg">${tag} ${t.repeat === "daily" ? "🔁 " : ""}${t.msg}</div><span class="task-time">${m}:${s}</span><button data-del-task="${t.id}" class="task-del">×</button>`;
+        box.appendChild(row);
+      });
+    }
+
+    // Buttons
+    document.getElementById("chk-sound").addEventListener("change", (e) => {
+      sendCmd("set_sound", { enabled: e.target.checked });
+    });
+    document.getElementById("btn-knock").addEventListener("click", () => {
+      const msg = document.getElementById("input-task").value.trim();
+      sendCmd("knock", { msg });
+      showToast("已让小猫走近敲屏！");
+    });
+    document.getElementById("btn-slam").addEventListener("click", () => {
+      const msg = document.getElementById("input-task").value.trim();
+      sendCmd("slam", { msg });
+      showToast("已让小猫贴脸撞屏！");
+    });
+    document.getElementById("btn-quick-kegel").addEventListener("click", () => {
+      sendCmd("kegel", getKegelOpts());
+      showToast("小猫已开始带你跟练！");
+    });
+    document.getElementById("btn-kegel-start").addEventListener("click", () => {
+      sendCmd("kegel", getKegelOpts());
+      showToast("小猫已开始带你跟练！");
+    });
+    document.getElementById("btn-stealth-mode").addEventListener("click", () => {
+      kegelStealth = !kegelStealth;
+      applyStealthUI();
+    });
+    document.getElementById("btn-kegel-voice").addEventListener("click", (e) => {
+      kegelVoice = !kegelVoice;
+      e.target.textContent = kegelVoice ? "语音开" : "静音";
+    });
+    document.getElementById("select-kegel-loop").addEventListener("change", (e) => {
+      clearInterval(kegelLoopInterval);
+      const sec = parseInt(e.target.value, 10) || 0;
+      const st = document.getElementById("kegel-loop-status");
+      if (sec <= 0) { st.classList.add("hidden"); return; }
+      kegelLoopRemaining = sec;
+      st.classList.remove("hidden");
+      kegelLoopInterval = setInterval(() => {
+        kegelLoopRemaining -= 1;
+        if (kegelLoopRemaining <= 0) {
+          kegelLoopRemaining = sec;
+          sendCmd("kegel", getKegelOpts("定时循环提醒到啦，一起练一组~"));
+        }
+        st.textContent = `🔁 下次自动提醒：${Math.floor(kegelLoopRemaining / 60)}分${kegelLoopRemaining % 60}秒`;
+      }, 1000);
+    });
+
+    document.getElementById("task-queue-list").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-del-task]");
+      if (!b) return;
+      taskQueue = taskQueue.filter((t) => t.id !== b.getAttribute("data-del-task"));
+      renderTaskQueue();
+    });
+    document.getElementById("btn-set-timer").addEventListener("click", () => {
+      const delaySec = parseInt(document.getElementById("select-delay").value, 10) || 60;
+      const style = document.getElementById("select-style").value;
+      const repeat = document.getElementById("select-repeat").value;
+      const msg = document.getElementById("input-task").value.trim() || "到点啦！";
+      taskQueue.push({ id: String(Date.now()), msg, style, repeat, delaySec, remaining: delaySec });
+      if (!taskTicker) {
+        taskTicker = setInterval(() => {
+          if (taskQueue.length === 0) return;
+          const hit = [];
+          taskQueue.forEach((t) => { t.remaining -= 1; if (t.remaining <= 0) hit.push(t); });
+          if (hit.length > 0) {
+            const f = hit[0];
+            if (f.style === "knock") sendCmd("knock", { msg: f.msg });
+            else if (f.style === "slam") sendCmd("slam", { msg: f.msg });
+            else sendCmd("kegel", getKegelOpts(f.msg));
+            taskQueue = taskQueue.filter((t) => {
+              if (t.remaining <= 0) { if (t.repeat === "daily") { t.remaining = t.delaySec; return true; } return false; }
+              return true;
+            });
+          }
+          renderTaskQueue();
+        }, 1000);
+      }
+      renderTaskQueue();
+      showToast("已加入提醒队列！");
+    });
+
+    // Desktop Organizer
+    const orgModal = document.getElementById("organize-modal");
+    document.getElementById("btn-organize").addEventListener("click", async () => {
+      try {
+        const res = await invoke("scan_desktop_files");
+        const movable = (res.files || []).filter((f) => !f.protected);
+        const protectedCount = (res.files || []).length - movable.length;
+        pendingDesktopFiles = movable;
+        if (movable.length === 0) {
+          showToast("✨ 桌面已经很整洁了，没有需要整理的杂乱文件！");
+          sendCmd("bubble", { text: "✨ 桌面已经很整洁啦，不用整理~", meow: true });
+          return;
+        }
+        const listEl = document.getElementById("org-preview-list");
+        listEl.innerHTML = "";
+        movable.forEach((f, idx) => {
+          const row = document.createElement("label");
+          row.className = "org-row";
+          row.innerHTML = `<span style="display:flex;align-items:center;gap:7px;overflow:hidden;"><input type="checkbox" data-org-idx="${idx}" checked /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span></span><span style="font-size:10px;color:#7dd3fc;flex-shrink:0;">${f.category}</span>`;
+          listEl.appendChild(row);
+        });
+        document.getElementById("org-skip-summary").textContent =
+          `桌面路径：${res.desktop_path}（已自动保护 ${protectedCount} 个快捷方式/系统文件）`;
+        orgModal.classList.remove("hidden");
+      } catch (err) {
+        showToast(`读取桌面失败：${err}`);
+      }
+    });
+    document.getElementById("btn-org-close").addEventListener("click", () => orgModal.classList.add("hidden"));
+    document.getElementById("btn-org-cancel").addEventListener("click", () => orgModal.classList.add("hidden"));
+    document.getElementById("btn-org-confirm").addEventListener("click", async () => {
+      const selectedNames = [];
+      document.querySelectorAll("input[data-org-idx]").forEach((chk) => {
+        if (chk.checked) {
+          const f = pendingDesktopFiles[parseInt(chk.getAttribute("data-org-idx"), 10)];
+          if (f) selectedNames.push(f.name);
+        }
+      });
+      orgModal.classList.add("hidden");
+      if (selectedNames.length === 0) return;
+      try {
+        const res = await invoke("organize_desktop_files", { fileNames: selectedNames });
+        const msg = `🧹 搞定！已归类 ${res.moved_count} 个文件到 ${res.folder_count} 个文件夹！`;
+        showToast(msg);
+        sendCmd("bubble", { text: msg, meow: true });
+      } catch (err) {
+        showToast(`整理失败：${err}`);
+      }
+    });
+    document.getElementById("btn-undo-organize").addEventListener("click", async () => {
+      try {
+        const restored = await invoke("undo_last_organize");
+        const msg = restored > 0 ? `↩️ 已原样还原上次整理的 ${restored} 个文件！` : "当前没有可撤销的整理记录~";
+        showToast(msg);
+        sendCmd("bubble", { text: msg, meow: restored > 0 });
+      } catch (err) {
+        showToast(`撤销失败：${err}`);
+      }
+    });
+
+    // Zone & Patrol & Skins
+    document.getElementById("select-zone").addEventListener("change", (e) => {
+      sendCmd("set_zone", { zone: e.target.value });
+      showToast("已切换小猫活动范围！");
+    });
+    document.getElementById("btn-toggle-patrol").addEventListener("click", (e) => {
+      isPatrolling = !isPatrolling;
+      e.target.textContent = isPatrolling ? "暂停散步" : "恢复散步";
+      sendCmd("set_patrol", { enabled: isPatrolling });
+    });
+
+    async function refreshSkinsList() {
+      try {
+        installedSkins = (await invoke("list_installed_skins")) || [];
+        const sel = document.getElementById("select-skin");
+        sel.innerHTML = '<option value="default">内置：小奶橘监工</option>';
+        installedSkins.forEach((sk) => {
+          const opt = document.createElement("option");
+          opt.value = sk.id;
+          opt.textContent = `自定义：${sk.name}`;
+          sel.appendChild(opt);
+        });
+      } catch (e) {}
+    }
+    document.getElementById("select-skin").addEventListener("change", (e) => {
+      const val = e.target.value;
+      const skin = val === "default" ? null : (installedSkins.find((s) => s.id === val) || null);
+      sendCmd("set_skin", { skin });
+    });
+    document.getElementById("btn-import-skin").addEventListener("click", async () => {
+      if (!isTauri || !window.__TAURI__.dialog) return;
+      try {
+        const selected = await window.__TAURI__.dialog.open({
+          multiple: false,
+          filters: [{ name: "PetBoss 皮肤包", extensions: ["zip"] }]
+        });
+        if (!selected) return;
+        const imported = await invoke("import_skin_zip", { zipPath: selected });
+        await refreshSkinsList();
+        document.getElementById("select-skin").value = imported.id;
+        sendCmd("set_skin", { skin: imported });
+        showToast(`🎉 已导入并切换皮肤：${imported.name}`);
+      } catch (err) {
+        showToast(`导入失败：${err}`);
+      }
+    });
+
+    if (isTauri && window.__TAURI__.event) {
+      window.__TAURI__.event.listen("pet-cmd", (ev) => {
+        if (ev.payload && ev.payload.action === "kegel_completed") {
+          kegelSetsCompleted += 1;
+          updateKegelProgressUI();
+        }
+      });
+    }
+
+    // Boot
+    try {
+      const s = JSON.parse(localStorage.getItem("petboss_kegel") || "null");
+      if (s && s.date === new Date().toDateString()) kegelSetsCompleted = s.count || 0;
+    } catch (e) {}
+    updateKegelProgressUI();
+    renderTaskQueue();
+    refreshSkinsList();
+  </script>
+</body>
+</html>
