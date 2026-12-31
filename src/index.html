@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>监工小宠 PetBoss</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     input, select { user-select: text; -webkit-user-select: text; }
@@ -15,8 +14,12 @@
       height: 100vh;
       overflow: hidden;
       background: transparent !important;
+      color: #f8fafc;
       font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      font-size: 13px;
     }
+
+    .hidden { display: none !important; }
 
     #stage {
       position: relative;
@@ -35,6 +38,7 @@
     }
     .shaking { animation: screenShake 0.4s ease-out both; }
 
+    /* Pet */
     #pet-wrapper {
       position: absolute;
       width: 176px;
@@ -95,19 +99,25 @@
       position: absolute;
       pointer-events: none;
       z-index: 55;
+      font-size: 24px;
+      line-height: 1;
       animation: floatUp 0.95s ease-out forwards;
     }
 
+    /* Glass Panels */
     .win-glass {
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      color: #f8fafc;
     }
 
+    /* Corner Zone Box */
     #corner-zone-box {
       position: absolute;
-      border: 1.5px dashed rgba(125, 211, 252, 0.5);
+      border: 1.5px dashed rgba(125, 211, 252, 0.55);
       background: rgba(14, 165, 233, 0.08);
       border-radius: 18px;
       pointer-events: none;
@@ -115,50 +125,483 @@
       opacity: 0;
       transition: opacity 0.25s ease;
     }
+    #corner-zone-label {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      font-size: 11px;
+      color: #bae6fd;
+      background: rgba(15, 23, 42, 0.75);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Speech Bubble */
+    #pet-bubble {
+      position: absolute;
+      bottom: 182px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      border-radius: 16px;
+      padding: 12px;
+      z-index: 50;
+    }
+    #bubble-text {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
+    #bubble-actions {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Kegel HUD */
+    #kegel-hud {
+      position: absolute;
+      bottom: 186px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 244px;
+      border-radius: 16px;
+      padding: 12px;
+      z-index: 50;
+    }
+    .kegel-hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .kegel-badge {
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(249, 115, 22, 0.24);
+      color: #fdba74;
+      border: 1px solid rgba(251, 146, 60, 0.35);
+    }
+    .kegel-rep { font-family: Consolas, monospace; font-weight: 700; color: #e2e8f0; }
+    .kegel-hud-mid {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .kegel-tip { font-size: 12px; color: #cbd5e1; }
+    .kegel-sec { font-size: 18px; font-weight: 700; font-family: Consolas, monospace; color: #fff; }
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill-orange { height: 100%; background: #fb923c; border-radius: 999px; transition: width 0.1s linear; }
+    .progress-fill-green { height: 100%; background: #34d399; border-radius: 999px; transition: width 0.1s linear; }
+
+    /* Buttons & Inputs */
+    button {
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    button:active { transform: scale(0.98); }
+
+    .btn-primary-green {
+      flex: 1;
+      background: #10b981;
+      color: #020617;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 10px;
+    }
+    .btn-primary-green:hover { background: #34d399; }
+
+    .btn-primary-sky {
+      width: 100%;
+      background: #0ea5e9;
+      color: #020617;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 10px;
+    }
+    .btn-primary-sky:hover { background: #38bdf8; }
+
+    .btn-primary-amber {
+      flex: 1;
+      background: #f59e0b;
+      color: #020617;
+      font-weight: 600;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+    }
+    .btn-primary-amber:hover { background: #fbbf24; }
+
+    .btn-ghost {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f1f5f9;
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.2); }
+
+    .btn-ghost-sm {
+      background: rgba(255, 255, 255, 0.11);
+      color: #e2e8f0;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      white-space: nowrap;
+    }
+    .btn-ghost-sm:hover { background: rgba(255, 255, 255, 0.2); }
+
+    .btn-soft-sky {
+      background: rgba(14, 165, 233, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      font-size: 11px;
+      padding: 7px 6px;
+      border-radius: 11px;
+    }
+    .btn-soft-sky:hover { background: rgba(14, 165, 233, 0.34); }
+
+    .btn-soft-rose {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(251, 113, 133, 0.32);
+      color: #fecdd3;
+      font-size: 11px;
+      padding: 7px 6px;
+      border-radius: 11px;
+    }
+    .btn-soft-rose:hover { background: rgba(244, 63, 94, 0.34); }
+
+    .btn-soft-amber {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      color: #fde68a;
+      font-size: 11px;
+      padding: 7px 6px;
+      border-radius: 11px;
+    }
+    .btn-soft-amber:hover { background: rgba(245, 158, 11, 0.34); }
+
+    .btn-soft-green {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+      color: #a7f3d0;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 12px;
+    }
+    .btn-soft-green:hover { background: rgba(16, 185, 129, 0.34); }
+
+    .btn-soft-indigo {
+      background: rgba(99, 102, 241, 0.28);
+      border: 1px solid rgba(129, 140, 248, 0.38);
+      color: #e0e7ff;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      white-space: nowrap;
+    }
+    .btn-soft-indigo:hover { background: rgba(99, 102, 241, 0.42); }
+
+    .btn-kegel-stop {
+      margin-top: 8px;
+      width: 100%;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+    .btn-kegel-stop:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+    .field-input, .field-select {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: #f8fafc;
+      outline: none;
+    }
+    .field-input { width: 100%; font-size: 12px; }
+    .field-input:focus, .field-select:focus { border-color: #38bdf8; }
+    .field-select option { background: #0f172a; color: #f8fafc; }
+
+    /* Context Menu */
+    #pet-context-menu {
+      position: fixed;
+      z-index: 70;
+      width: 224px;
+      border-radius: 14px;
+      padding: 6px;
+      font-size: 12px;
+    }
+    .ctx-header {
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 4px;
+    }
+    .ctx-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: transparent;
+      color: #f1f5f9;
+      text-align: left;
+      font-size: 12px;
+    }
+    .ctx-item:hover { background: rgba(255, 255, 255, 0.14); }
+    .ctx-item-amber { color: #fde68a; }
+    .ctx-item-amber:hover { background: rgba(245, 158, 11, 0.22); }
+    .ctx-item-sky { color: #bae6fd; }
+    .ctx-item-sky:hover { background: rgba(14, 165, 233, 0.22); }
+    .ctx-divider { margin: 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+
+    /* Settings Drawer */
+    #control-dock {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 50;
+      width: 324px;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .dock-header {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .dock-title-wrap { display: flex; align-items: center; gap: 9px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 999px; background: #34d399; }
+    .dock-title { margin: 0; font-size: 14px; font-weight: 600; color: #fff; }
+    .dock-sub { margin: 2px 0 0; font-size: 11px; color: #94a3b8; }
+    .btn-close {
+      background: transparent;
+      color: #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .btn-close:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+    .dock-body {
+      padding: 14px;
+      max-height: 82vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .dock-section {
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dock-section:first-child { padding-top: 0; border-top: none; }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+    .pill-green {
+      font-size: 11px;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pill-sky {
+      font-size: 11px;
+      color: #7dd3fc;
+      background: rgba(14, 165, 233, 0.16);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .muted-xs { font-size: 11px; color: #94a3b8; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .flex-row { display: flex; align-items: center; gap: 6px; }
+    .flex-1 { flex: 1; min-width: 0; }
+
+    .sub-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mini-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 9px;
+      padding: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .mini-box select {
+      background: transparent;
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      margin-top: 2px;
+      font-size: 12px;
+      outline: none;
+    }
+    .mini-box select option { background: #0f172a; color: #fff; }
+
+    #task-queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 112px;
+      overflow-y: auto;
+    }
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .task-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .task-time { font-family: Consolas, monospace; color: #7dd3fc; }
+    .task-del { background: transparent; color: #94a3b8; padding: 0 4px; font-size: 13px; }
+    .task-del:hover { color: #fda4af; }
+
+    /* Organize Modal */
+    #organize-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 6, 23, 0.42);
+      padding: 16px;
+    }
+    #organize-modal-card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 10px;
+    }
+    #org-preview-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .org-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+    .org-row-left { display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    .org-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .org-cat { font-size: 10px; color: #7dd3fc; flex-shrink: 0; }
+    #org-skip-summary {
+      font-size: 11px;
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 9px;
+      padding: 6px 10px;
+      word-break: break-all;
+    }
   </style>
 </head>
 <body>
   <div id="stage">
     <!-- Optional Corner Zone Guide -->
     <div id="corner-zone-box">
-      <span id="corner-zone-label" class="absolute top-2 left-3 text-[11px] text-sky-200 bg-slate-900/70 px-2 py-0.5 rounded-full">
-        活动范围：左下角
-      </span>
+      <span id="corner-zone-label">活动范围：左下角</span>
     </div>
 
     <!-- Floating Desktop Pet -->
     <div id="pet-wrapper" class="anim-idle">
       <!-- Speech / Reminder Bubble -->
-      <div id="pet-bubble" class="hidden absolute -top-24 left-1/2 -translate-x-1/2 w-64 win-glass text-white rounded-2xl p-3 shadow-2xl z-50">
-        <div id="bubble-text" class="text-xs leading-relaxed text-slate-100"></div>
-        <div id="bubble-actions" class="hidden mt-2.5 flex items-center gap-2">
-          <button id="btn-reminder-done" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs py-1.5 px-2.5 rounded-lg transition">
-            已完成
-          </button>
-          <button id="btn-reminder-snooze" class="flex-1 bg-white/15 hover:bg-white/25 text-white text-xs py-1.5 px-2.5 rounded-lg transition">
-            5分钟后再叫我
-          </button>
+      <div id="pet-bubble" class="hidden win-glass">
+        <div id="bubble-text"></div>
+        <div id="bubble-actions" class="hidden">
+          <button id="btn-reminder-done" class="btn-primary-green">已完成</button>
+          <button id="btn-reminder-snooze" class="btn-ghost">5分钟后再叫我</button>
         </div>
       </div>
 
       <!-- Kegel HUD -->
-      <div id="kegel-hud" class="hidden absolute -top-28 left-1/2 -translate-x-1/2 w-60 win-glass text-white rounded-2xl p-3 shadow-2xl z-50">
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <span id="kegel-phase-badge" class="font-bold px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-300 border border-orange-400/30">
-            🔥 收紧发力
-          </span>
-          <span id="kegel-rep-text" class="font-mono font-bold text-slate-200">第 1 / 5 次</span>
+      <div id="kegel-hud" class="hidden win-glass">
+        <div class="kegel-hud-top">
+          <span id="kegel-phase-badge" class="kegel-badge">🔥 收紧发力</span>
+          <span id="kegel-rep-text" class="kegel-rep">第 1 / 5 次</span>
         </div>
-        <div class="flex items-baseline justify-between mb-1.5">
-          <span id="kegel-tip-text" class="text-xs text-slate-300">向上提紧，稳住别松！</span>
-          <span id="kegel-sec-text" class="text-lg font-bold font-mono text-white">3s</span>
+        <div class="kegel-hud-mid">
+          <span id="kegel-tip-text" class="kegel-tip">向上提紧，稳住别松！</span>
+          <span id="kegel-sec-text" class="kegel-sec">3s</span>
         </div>
-        <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-          <div id="kegel-bar" class="h-full bg-orange-400 transition-all duration-100 rounded-full" style="width: 100%"></div>
+        <div class="progress-track">
+          <div id="kegel-bar" class="progress-fill-orange" style="width: 100%"></div>
         </div>
-        <button id="btn-kegel-stop" class="mt-2 w-full text-[11px] text-slate-300 hover:text-white bg-white/10 hover:bg-white/15 py-1 rounded-lg transition">
-          结束本次跟练（按 Esc 一键隐藏）
-        </button>
+        <button id="btn-kegel-stop" class="btn-kegel-stop">结束本次跟练（按 Esc 一键隐藏）</button>
       </div>
 
       <div id="pet-visual">
@@ -167,212 +610,177 @@
     </div>
 
     <!-- Real Desktop Organize Preview Modal -->
-    <div id="organize-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4">
-      <div id="organize-modal-card" class="w-full max-w-md win-glass rounded-2xl p-4 text-white shadow-2xl space-y-3">
-        <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-          <div class="flex items-center gap-2">
+    <div id="organize-modal" class="hidden">
+      <div id="organize-modal-card" class="win-glass">
+        <div class="modal-head">
+          <div class="flex-row">
             <span>🧹</span>
-            <h2 class="text-sm font-semibold">整理桌面 · 预览确认</h2>
+            <h2 style="margin:0;font-size:14px;font-weight:600;">整理桌面 · 预览确认</h2>
           </div>
-          <button id="btn-org-modal-close" class="px-2 py-0.5 rounded-lg hover:bg-white/10 text-slate-300 text-xs">✕</button>
+          <button id="btn-org-modal-close" class="btn-close">✕</button>
         </div>
-        <p class="text-[11px] text-slate-300">勾选不需要整理的文件即可加入白名单；快捷方式 (.lnk/.url) 默认永久保护。</p>
-        <div id="org-preview-list" class="max-h-60 overflow-y-auto space-y-1.5 text-xs"></div>
-        <div id="org-skip-summary" class="text-[11px] text-slate-400 bg-white/5 rounded-lg px-2.5 py-1.5 border border-white/10"></div>
-        <div class="flex items-center gap-2 pt-1">
-          <button id="btn-org-cancel" class="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-slate-200 transition">取消</button>
-          <button id="btn-org-confirm" class="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition">确认整理</button>
+        <p style="margin:0;font-size:11px;color:#cbd5e1;">取消勾选不想移动的文件即可跳过；快捷方式 (.lnk/.url) 默认永久保护。</p>
+        <div id="org-preview-list"></div>
+        <div id="org-skip-summary"></div>
+        <div class="flex-row">
+          <button id="btn-org-cancel" class="btn-ghost">取消</button>
+          <button id="btn-org-confirm" class="btn-primary-green">确认整理</button>
         </div>
       </div>
     </div>
 
     <!-- Right-Click Context Menu -->
-    <div id="pet-context-menu" class="hidden fixed z-[70] w-56 win-glass rounded-xl p-1.5 text-white shadow-2xl text-xs">
-      <div class="px-2.5 py-1.5 text-[11px] text-slate-400 flex items-center justify-between border-b border-white/10 mb-1">
+    <div id="pet-context-menu" class="hidden win-glass">
+      <div class="ctx-header">
         <span>🐱 监工小宠 PetBoss</span>
-        <span id="ctx-status-tag" class="text-sky-300">散步中</span>
+        <span id="ctx-status-tag" style="color:#7dd3fc;">散步中</span>
       </div>
-      <button data-ctx="knock" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>🐾</span><span>走近敲屏幕提醒</span>
-      </button>
-      <button data-ctx="slam" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>💥</span><span>贴脸撞屏幕提醒</span>
-      </button>
-      <button data-ctx="kegel" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-500/20 text-amber-200 text-left transition">
-        <span>🔥</span><span id="ctx-kegel-label">开始一起做提肛</span>
-      </button>
-      <button data-ctx="toggle-stealth" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>🕵️</span><span id="ctx-stealth-label">办公隐蔽模式：关</span>
-      </button>
-      <div class="my-1 border-t border-white/10"></div>
-      <button data-ctx="organize" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>🧹</span><span>预览并整理桌面</span>
-      </button>
-      <button data-ctx="undo" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>↩️</span><span>撤销上次整理</span>
-      </button>
-      <button data-ctx="cycle-zone" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>📍</span><span id="ctx-zone-label">切换角落（左下角）</span>
-      </button>
-      <button data-ctx="toggle-patrol" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white/15 text-left transition">
-        <span>⏸️</span><span id="ctx-patrol-label">暂停自主活动</span>
-      </button>
-      <div class="my-1 border-t border-white/10"></div>
-      <button data-ctx="open-settings" class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-sky-500/20 text-sky-200 text-left transition">
-        <span>⚙️</span><span>打开 / 收起设置面板</span>
-      </button>
+      <button data-ctx="knock" class="ctx-item"><span>🐾</span><span>走近敲屏幕提醒</span></button>
+      <button data-ctx="slam" class="ctx-item"><span>💥</span><span>贴脸撞屏幕提醒</span></button>
+      <button data-ctx="kegel" class="ctx-item ctx-item-amber"><span>🔥</span><span id="ctx-kegel-label">开始一起做提肛</span></button>
+      <button data-ctx="toggle-stealth" class="ctx-item"><span>🕵️</span><span id="ctx-stealth-label">办公隐蔽模式：关</span></button>
+      <div class="ctx-divider"></div>
+      <button data-ctx="organize" class="ctx-item"><span>🧹</span><span>预览并整理桌面</span></button>
+      <button data-ctx="undo" class="ctx-item"><span>↩️</span><span>撤销上次整理</span></button>
+      <button data-ctx="cycle-zone" class="ctx-item"><span>📍</span><span id="ctx-zone-label">切换角落（左下角）</span></button>
+      <button data-ctx="toggle-patrol" class="ctx-item"><span>⏸️</span><span id="ctx-patrol-label">暂停自主活动</span></button>
+      <div class="ctx-divider"></div>
+      <button data-ctx="open-settings" class="ctx-item ctx-item-sky"><span>⚙️</span><span>打开 / 收起设置面板</span></button>
     </div>
 
     <!-- Settings Drawer (Hidden by default; opened from right-click or system tray) -->
-    <div id="control-dock" class="hidden fixed top-5 right-5 z-50 w-80 win-glass rounded-2xl text-white shadow-2xl overflow-hidden">
-      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10 bg-white/5">
-        <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <div id="control-dock" class="hidden win-glass">
+      <div class="dock-header">
+        <div class="dock-title-wrap">
+          <span class="status-dot"></span>
           <div>
-            <h1 class="text-sm font-semibold">监工小宠 · PetBoss</h1>
-            <p class="text-[11px] text-slate-400">左键摸头 · 右键快捷菜单</p>
+            <h1 class="dock-title">监工小宠 · PetBoss</h1>
+            <p class="dock-sub">左键摸头 · 右键快捷菜单</p>
           </div>
         </div>
-        <button id="btn-toggle-panel" class="px-2 py-1 rounded-lg hover:bg-white/10 text-slate-300 text-xs">✕</button>
+        <button id="btn-toggle-panel" class="btn-close">✕</button>
       </div>
 
-      <div class="p-3.5 space-y-3.5 max-h-[82vh] overflow-y-auto">
+      <div class="dock-body">
         <!-- 1. Multi-Task Reminders -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-medium text-slate-300">1. 任务提醒队列</span>
-            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
-              <input id="chk-sound" type="checkbox" checked class="accent-sky-400" />
-              音效
+        <div class="dock-section">
+          <div class="sec-head">
+            <span>1. 任务提醒队列</span>
+            <label class="flex-row" style="font-size:11px;cursor:pointer;">
+              <input id="chk-sound" type="checkbox" checked />
+              <span>音效</span>
             </label>
           </div>
-          <div class="grid grid-cols-3 gap-1.5 mb-2">
-            <button id="btn-knock" class="bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/30 text-sky-200 text-[11px] py-1.5 rounded-xl transition">🐾 敲屏</button>
-            <button id="btn-slam" class="bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-200 text-[11px] py-1.5 rounded-xl transition">💥 撞屏</button>
-            <button id="btn-quick-kegel" class="bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/30 text-amber-200 text-[11px] py-1.5 rounded-xl transition">
-              <span id="quick-kegel-btn-label">🔥 一起提肛</span>
-            </button>
+          <div class="grid-3">
+            <button id="btn-knock" class="btn-soft-sky">🐾 敲屏</button>
+            <button id="btn-slam" class="btn-soft-rose">💥 撞屏</button>
+            <button id="btn-quick-kegel" class="btn-soft-amber"><span id="quick-kegel-btn-label">🔥 一起提肛</span></button>
           </div>
-          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10 space-y-2">
-            <input id="input-task" type="text" value="该喝水站起来活动一下啦！"
-                   class="w-full bg-slate-900/70 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
-            <div class="grid grid-cols-3 gap-1">
-              <select id="select-delay" class="bg-slate-900/70 border border-white/15 rounded-lg px-1.5 py-1 text-[11px] text-slate-200">
+          <div class="sub-card">
+            <input id="input-task" type="text" value="该喝水站起来活动一下啦！" class="field-input" />
+            <div class="grid-3">
+              <select id="select-delay" class="field-select">
                 <option value="5">5秒后</option>
                 <option value="60">1分钟后</option>
                 <option value="1800" selected>30分钟后</option>
                 <option value="3600">1小时后</option>
               </select>
-              <select id="select-style" class="bg-slate-900/70 border border-white/15 rounded-lg px-1.5 py-1 text-[11px] text-slate-200">
+              <select id="select-style" class="field-select">
                 <option value="knock">🐾 敲屏</option>
                 <option value="slam">💥 撞屏</option>
                 <option value="kegel" id="opt-style-kegel">🔥 一起提肛</option>
               </select>
-              <select id="select-repeat" class="bg-slate-900/70 border border-white/15 rounded-lg px-1.5 py-1 text-[11px] text-slate-200">
+              <select id="select-repeat" class="field-select">
                 <option value="once">仅一次</option>
                 <option value="daily">每天重复</option>
               </select>
             </div>
-            <button id="btn-set-timer" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs py-1.5 rounded-lg transition">
-              + 添加到提醒列表
-            </button>
-            <div id="task-queue-list" class="space-y-1.5 max-h-28 overflow-y-auto"></div>
+            <button id="btn-set-timer" class="btn-primary-sky">+ 添加到提醒列表</button>
+            <div id="task-queue-list"></div>
           </div>
         </div>
 
         <!-- 2. Kegel Follow-Along -->
-        <div class="pt-2 border-t border-white/10 space-y-2">
-          <div class="flex items-center justify-between">
-            <span id="kegel-section-title" class="text-xs font-medium text-slate-300">2. 提肛运动跟练 + 打卡</span>
-            <span id="kegel-done-badge" class="text-[11px] text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-full">今日 0 / 4 组</span>
+        <div class="dock-section">
+          <div class="sec-head">
+            <span id="kegel-section-title">2. 提肛运动跟练 + 打卡</span>
+            <span id="kegel-done-badge" class="pill-green">今日 0 / 4 组</span>
           </div>
-          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-            <div id="kegel-daily-bar" class="h-full bg-emerald-400 transition-all duration-300 rounded-full" style="width: 0%"></div>
+          <div class="progress-track">
+            <div id="kegel-daily-bar" class="progress-fill-green" style="width: 0%"></div>
           </div>
-          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
-            <div class="bg-white/5 rounded-lg p-1.5 border border-white/10 text-center">
-              <div class="text-slate-400">次数</div>
-              <select id="kegel-reps" class="bg-transparent text-white font-semibold mt-0.5">
-                <option value="5" class="bg-slate-900">5 次</option>
-                <option value="10" selected class="bg-slate-900">10 次</option>
-                <option value="15" class="bg-slate-900">15 次</option>
+          <div class="grid-3">
+            <div class="mini-box">
+              <div class="muted-xs">次数</div>
+              <select id="kegel-reps">
+                <option value="5">5 次</option>
+                <option value="10" selected>10 次</option>
+                <option value="15">15 次</option>
               </select>
             </div>
-            <div class="bg-white/5 rounded-lg p-1.5 border border-white/10 text-center">
-              <div id="kegel-sq-label" class="text-slate-400">收紧</div>
-              <select id="kegel-squeeze-sec" class="bg-transparent text-white font-semibold mt-0.5">
-                <option value="3" selected class="bg-slate-900">3 秒</option>
-                <option value="4" class="bg-slate-900">4 秒</option>
-                <option value="5" class="bg-slate-900">5 秒</option>
+            <div class="mini-box">
+              <div id="kegel-sq-label" class="muted-xs">收紧</div>
+              <select id="kegel-squeeze-sec">
+                <option value="3" selected>3 秒</option>
+                <option value="4">4 秒</option>
+                <option value="5">5 秒</option>
               </select>
             </div>
-            <div class="bg-white/5 rounded-lg p-1.5 border border-white/10 text-center">
-              <div class="text-slate-400">放松</div>
-              <select id="kegel-relax-sec" class="bg-transparent text-white font-semibold mt-0.5">
-                <option value="3" selected class="bg-slate-900">3 秒</option>
-                <option value="4" class="bg-slate-900">4 秒</option>
+            <div class="mini-box">
+              <div class="muted-xs">放松</div>
+              <select id="kegel-relax-sec">
+                <option value="3" selected>3 秒</option>
+                <option value="4">4 秒</option>
               </select>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 text-[11px]">
-            <select id="select-kegel-loop" class="flex-1 bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-slate-200">
+          <div class="flex-row">
+            <select id="select-kegel-loop" class="field-select flex-1">
               <option value="0" selected>循环提醒：关闭</option>
               <option value="3600">每 1 小时提醒</option>
               <option value="7200">每 2 小时提醒</option>
             </select>
-            <button id="btn-stealth-mode" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 transition">
-              隐蔽模式：关
-            </button>
+            <button id="btn-stealth-mode" class="btn-ghost-sm">隐蔽模式：关</button>
           </div>
-          <div id="kegel-loop-status" class="hidden text-[11px] text-amber-300 font-mono"></div>
-          <div class="flex items-center gap-2">
-            <button id="btn-kegel-start" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2 rounded-xl transition">
-              <span id="kegel-start-label">开始一起做提肛</span>
-            </button>
-            <button id="btn-kegel-voice" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-slate-200">静音</button>
+          <div id="kegel-loop-status" class="hidden" style="font-size:11px;color:#fcd34d;font-family:Consolas,monospace;"></div>
+          <div class="flex-row">
+            <button id="btn-kegel-start" class="btn-primary-amber"><span id="kegel-start-label">开始一起做提肛</span></button>
+            <button id="btn-kegel-voice" class="btn-ghost-sm">静音</button>
           </div>
         </div>
 
         <!-- 3. Real Windows Desktop Organizer -->
-        <div class="pt-2 border-t border-white/10 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">3. Windows 桌面整理</span>
-            <span id="file-status-badge" class="text-[11px] text-slate-400">自动保护快捷方式</span>
+        <div class="dock-section">
+          <div class="sec-head">
+            <span>3. Windows 桌面整理</span>
+            <span id="file-status-badge" class="muted-xs">自动保护快捷方式</span>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btn-organize" class="bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/30 text-emerald-200 text-xs py-2 rounded-xl transition">
-              🧹 预览并整理
-            </button>
-            <button id="btn-undo-organize" class="bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 text-xs py-2 rounded-xl transition">
-              ↩️ 撤销上次整理
-            </button>
+          <div class="grid-2">
+            <button id="btn-organize" class="btn-soft-green">🧹 预览并整理</button>
+            <button id="btn-undo-organize" class="btn-ghost">↩️ 撤销上次整理</button>
           </div>
         </div>
 
         <!-- 4. Corner Zone & Skin Pack -->
-        <div class="pt-2 border-t border-white/10 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-300">4. 活动角落 & 宠物皮肤包</span>
-            <span id="auto-status-pill" class="text-[11px] text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded-full">散步中</span>
+        <div class="dock-section">
+          <div class="sec-head">
+            <span>4. 活动角落 & 宠物皮肤包</span>
+            <span id="auto-status-pill" class="pill-sky">散步中</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <select id="select-zone" class="flex-1 bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+          <div class="flex-row">
+            <select id="select-zone" class="field-select flex-1">
               <option value="bottom-left" selected>左下角活动区</option>
               <option value="bottom-right">右下角活动区</option>
               <option value="bottom-bar">底部整条活动区</option>
               <option value="full">全屏自由活动</option>
             </select>
-            <button id="btn-toggle-zone" class="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[11px] text-slate-200">
-              显示范围框
-            </button>
+            <button id="btn-toggle-zone" class="btn-ghost-sm">显示范围框</button>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="select-skin" class="flex-1 bg-slate-900/70 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+          <div class="flex-row">
+            <select id="select-skin" class="field-select flex-1">
               <option value="default">内置：小奶橘监工</option>
             </select>
-            <button id="btn-import-skin" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-400/35 text-xs text-indigo-100 transition">
-              导入皮肤包
-            </button>
+            <button id="btn-import-skin" class="btn-soft-indigo">导入皮肤包</button>
           </div>
         </div>
       </div>
@@ -384,7 +792,6 @@
     const invoke = isTauri ? window.__TAURI__.core.invoke : async () => null;
     const convertFileSrc = isTauri ? window.__TAURI__.core.convertFileSrc : (p) => p;
 
-    // Default Built-in Skin
     let SPRITES = {
       idle: "skins/default_orange_kitten/assets/idle.webp",
       walk: "skins/default_orange_kitten/assets/walk.webp",
@@ -433,7 +840,7 @@
     const ctxMenu = document.getElementById("pet-context-menu");
     const organizeModal = document.getElementById("organize-modal");
 
-    // Report interactive hit rects to Rust so non-UI areas stay 100% click-through on Windows!
+    // Report interactive hit rects to Rust so non-UI areas stay click-through on Windows
     function syncHitRects() {
       if (!isTauri) return;
       const ids = ["pet-wrapper", "pet-bubble", "kegel-hud", "pet-context-menu", "control-dock", "organize-modal-card"];
@@ -448,7 +855,7 @@
       });
       invoke("update_hit_rects", { rects }).catch(() => {});
     }
-    setInterval(syncHitRects, 110);
+    setInterval(syncHitRects, 80);
 
     function isSoundEnabled() { return document.getElementById("chk-sound").checked; }
     function ensureAudio() {
@@ -527,7 +934,7 @@
     function spawnFloatBadge(emoji, ox = 0, oy = 0) {
       const rect = petWrapper.getBoundingClientRect();
       const b = document.createElement("div");
-      b.className = "float-badge text-2xl";
+      b.className = "float-badge";
       b.textContent = emoji;
       b.style.left = `${rect.left + rect.width / 2 + ox}px`;
       b.style.top = `${rect.top + 24 + oy}px`;
@@ -759,9 +1166,7 @@
         document.getElementById("kegel-tip-text").textContent = p === "squeeze"
           ? (kegelStealthMode ? "深吸气稳住节奏~" : "向上提紧，稳住别松！")
           : (kegelStealthMode ? "缓慢呼气舒展肩颈~" : "呼气摊平，完全放松~");
-        document.getElementById("kegel-bar").className = p === "squeeze"
-          ? "h-full bg-orange-400 transition-all duration-100 rounded-full"
-          : "h-full bg-emerald-400 transition-all duration-100 rounded-full";
+        document.getElementById("kegel-bar").className = p === "squeeze" ? "progress-fill-orange" : "progress-fill-green";
         document.getElementById("kegel-rep-text").textContent = `第 ${rep} / ${totalReps} 次`;
         if (!kegelStealthMode) {
           playSoftChime(p === "squeeze" ? 523 : 392);
@@ -813,13 +1218,13 @@
         listEl.innerHTML = "";
         movable.forEach((f, idx) => {
           const row = document.createElement("label");
-          row.className = "flex items-center justify-between gap-2 bg-white/5 px-2.5 py-1.5 rounded-lg border border-white/10 cursor-pointer";
+          row.className = "org-row";
           row.innerHTML = `
-            <span class="flex items-center gap-2 truncate">
-              <input type="checkbox" data-org-idx="${idx}" checked class="accent-emerald-400" />
-              <span class="truncate">${f.name}</span>
+            <span class="org-row-left">
+              <input type="checkbox" data-org-idx="${idx}" checked />
+              <span class="org-name">${f.name}</span>
             </span>
-            <span class="text-[10px] text-sky-300 shrink-0">${f.category}</span>
+            <span class="org-cat">${f.category}</span>
           `;
           listEl.appendChild(row);
         });
@@ -941,17 +1346,17 @@
     function renderTaskQueue() {
       const box = document.getElementById("task-queue-list");
       if (taskQueue.length === 0) {
-        box.innerHTML = '<div class="text-[11px] text-slate-500 text-center py-1">暂无待办提醒</div>';
+        box.innerHTML = '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px 0;">暂无待办提醒</div>';
         return;
       }
       box.innerHTML = "";
       taskQueue.forEach((t) => {
         const row = document.createElement("div");
-        row.className = "flex items-center justify-between gap-1.5 bg-slate-900/70 border border-white/10 rounded-lg px-2 py-1.5 text-[11px]";
+        row.className = "task-row";
         const tag = t.style === "knock" ? "🐾" : (t.style === "slam" ? "💥" : "🔥");
         const m = String(Math.floor(t.remaining / 60)).padStart(2, "0");
         const s = String(t.remaining % 60).padStart(2, "0");
-        row.innerHTML = `<div class="truncate flex-1">${tag} ${t.repeat === "daily" ? "🔁 " : ""}${t.msg}</div><span class="font-mono text-sky-300">${m}:${s}</span><button data-del-task="${t.id}" class="text-slate-400 hover:text-rose-300 px-1">×</button>`;
+        row.innerHTML = `<div class="task-msg">${tag} ${t.repeat === "daily" ? "🔁 " : ""}${t.msg}</div><span class="task-time">${m}:${s}</span><button data-del-task="${t.id}" class="task-del">×</button>`;
         box.appendChild(row);
       });
     }
@@ -1114,8 +1519,8 @@
       });
     }
 
-    // Boot
-    window.addEventListener("load", () => {
+    // Immediate offline boot (no waiting on external CDNs)
+    function bootApp() {
       try {
         const s = JSON.parse(localStorage.getItem("petboss_kegel") || "null");
         if (s && s.date === new Date().toDateString()) kegelSetsCompleted = s.count || 0;
@@ -1127,11 +1532,19 @@
       const b = getZoneBounds();
       placePet(b.x + 24, b.y + b.h - 182, true);
       setPetState("idle");
+      syncHitRects();
       setTimeout(() => {
         showBubble("喵~ 监工小宠已上岗！右键点我或点右下角托盘图标打开设置~", false, 4500);
-        if (isPatrolling) patrolTimer = setTimeout(runAutonomousCycle, 2800);
-      }, 600);
-    });
+        if (isPatrolling) patrolTimer = setTimeout(runAutonomousCycle, 1600);
+      }, 450);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootApp);
+    } else {
+      bootApp();
+    }
+    window.addEventListener("resize", () => { renderZoneBox(); syncHitRects(); });
   </script>
 </body>
 </html>

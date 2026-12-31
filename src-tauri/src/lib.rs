@@ -121,32 +121,33 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // 2. Smart click-through polling loop on Windows
+            // 2. Smart click-through polling loop on Windows (using inner_position + 6px pad)
             if let Some(main_win) = app.get_webview_window("main") {
                 let _ = main_win.set_ignore_cursor_events(true);
                 let win_handle = main_win.clone();
                 thread::spawn(move || {
                     let mut last_ignore = true;
                     loop {
-                        thread::sleep(Duration::from_millis(45));
+                        thread::sleep(Duration::from_millis(30));
                         if let Some((cx, cy)) = get_cursor_pos() {
                             let scale = win_handle.scale_factor().unwrap_or(1.0);
                             let (wx, wy) = win_handle
-                                .outer_position()
+                                .inner_position()
+                                .or_else(|_| win_handle.outer_position())
                                 .map(|p| (p.x as f64, p.y as f64))
                                 .unwrap_or((0.0, 0.0));
-                            // Convert physical screen cursor coords to logical viewport coords
                             let lx = (cx - wx) / scale;
                             let ly = (cy - wy) / scale;
+                            let pad = 6.0;
 
                             let over_ui = hit_rects_for_thread
                                 .lock()
                                 .map(|rects| {
                                     rects.iter().any(|r| {
-                                        lx >= r.x
-                                            && lx <= r.x + r.w
-                                            && ly >= r.y
-                                            && ly <= r.y + r.h
+                                        lx >= r.x - pad
+                                            && lx <= r.x + r.w + pad
+                                            && ly >= r.y - pad
+                                            && ly <= r.y + r.h + pad
                                     })
                                 })
                                 .unwrap_or(false);
