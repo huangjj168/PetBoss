@@ -1,0 +1,21 @@
+{
+  "id": "default_orange_kitten",
+  "name": "小奶橘监工",
+  "author": "PetBoss",
+  "version": "1.0.0",
+  "petSize": 176,
+  "assets": {
+    "idle": "assets/idle.webp",
+    "walk": "assets/walk.webp",
+    "knock": "assets/knock.webp",
+    "slam": "assets/slam.webp",
+    "kegel_squeeze": "assets/kegel_squeeze.webp",
+    "kegel_relax": "assets/kegel_relax.webp",
+    "groom": "assets/groom.webp",
+    "sleep": "assets/sleep.webp"
+  },
+  "sounds": {
+    "meowPet": "sounds/meow_pet.mp3",
+    "meowAlert": "sounds/meow_alert.mp3"
+  }
+}
