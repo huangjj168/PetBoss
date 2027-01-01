@@ -4,7 +4,7 @@ mod skins;
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, LogicalPosition, Manager, Position, WindowEvent};
+use tauri::{AppHandle, Manager, PhysicalPosition, Position, WindowEvent};
 
 #[derive(Debug, Serialize, Clone)]
 pub struct ScreenInfo {
@@ -19,6 +19,15 @@ pub struct ScreenInfo {
 pub struct Point2D {
     pub x: f64,
     pub y: f64,
+}
+
+fn dispatch_js(app: &AppHandle, target_label: &str, action: &str, payload: serde_json::Value) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window(target_label) {
+        let msg = serde_json::json!({ "action": action, "payload": payload });
+        let js = format!("window.__onPetCmd && window.__onPetCmd({});", msg);
+        win.eval(&js).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -61,10 +70,15 @@ fn get_pet_pos(app: AppHandle) -> Point2D {
 }
 
 #[tauri::command]
-fn move_pet_window(app: AppHandle, x: f64, y: f64) {
+fn move_pet_window(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
-        let _ = win.set_position(Position::Logical(LogicalPosition::new(x, y)));
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let px = (x * scale).round() as i32;
+        let py = (y * scale).round() as i32;
+        win.set_position(Position::Physical(PhysicalPosition::new(px, py)))
+            .map_err(|e| e.to_string())?;
     }
+    Ok(())
 }
 
 #[tauri::command]
@@ -77,14 +91,9 @@ fn open_settings_window(app: AppHandle) {
 }
 
 #[tauri::command]
-fn send_pet_command(app: AppHandle, action: String, payload: serde_json::Value) {
-    let _ = app.emit(
-        "pet-cmd",
-        serde_json::json!({
-            "action": action,
-            "payload": payload
-        }),
-    );
+fn send_pet_command(app: AppHandle, action: String, payload: serde_json::Value) -> Result<(), String> {
+    let target = if action == "kegel_completed" { "settings" } else { "main" };
+    dispatch_js(&app, target, &action, payload)
 }
 
 #[tauri::command]
@@ -141,11 +150,9 @@ pub fn run() {
                     let sh = m.size().height as f64 / scale;
                     let mx = m.position().x as f64 / scale;
                     let my = m.position().y as f64 / scale;
-                    let start_x = mx + (sw * 0.15).max(40.0);
-                    let start_y = my + (sh - 348.0).max(40.0);
-                    let _ = main_win.set_position(Position::Logical(LogicalPosition::new(
-                        start_x, start_y,
-                    )));
+                    let px = ((mx + (sw * 0.15).max(40.0)) * scale).round() as i32;
+                    let py = ((my + (sh - 348.0).max(40.0)) * scale).round() as i32;
+                    let _ = main_win.set_position(Position::Physical(PhysicalPosition::new(px, py)));
                 }
             }
 
@@ -178,16 +185,10 @@ pub fn run() {
                         }
                     }
                     "start_kegel" => {
-                        let _ = app.emit(
-                            "pet-cmd",
-                            serde_json::json!({ "action": "kegel", "payload": {} }),
-                        );
+                        let _ = dispatch_js(app, "main", "kegel", serde_json::json!({}));
                     }
                     "knock_now" => {
-                        let _ = app.emit(
-                            "pet-cmd",
-                            serde_json::json!({ "action": "knock", "payload": {} }),
-                        );
+                        let _ = dispatch_js(app, "main", "knock", serde_json::json!({}));
                     }
                     "quit" => {
                         app.exit(0);

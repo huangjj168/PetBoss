@@ -148,13 +148,13 @@
     #status-toast {
       font-size: 12px;
       color: #bae6fd;
-      background: rgba(14, 165, 233, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(14, 165, 233, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 10px;
       padding: 8px 10px;
+      word-break: break-word;
     }
 
-    /* Organize Modal */
     #organize-modal {
       position: fixed;
       inset: 0;
@@ -203,7 +203,7 @@
       <div class="title-wrap">
         <span class="dot"></span>
         <div>
-          <h1 class="title">监工小宠 · PetBoss v0.2</h1>
+          <h1 class="title">监工小宠 · PetBoss v0.2.1</h1>
           <p class="sub">关掉本窗口不会退出小猫，右键小猫或点右下角托盘随时再开</p>
         </div>
       </div>
@@ -211,7 +211,6 @@
 
     <div id="status-toast" class="hidden"></div>
 
-    <!-- 1. Multi-Task Reminders -->
     <div class="card">
       <div class="sec-head">
         <span>1. 任务提醒队列</span>
@@ -247,7 +246,6 @@
       <div id="task-queue-list"></div>
     </div>
 
-    <!-- 2. Kegel Follow-Along -->
     <div class="card">
       <div class="sec-head">
         <span id="kegel-title">2. 提肛运动跟练 + 打卡</span>
@@ -296,7 +294,6 @@
       </div>
     </div>
 
-    <!-- 3. Windows Desktop Organizer -->
     <div class="card">
       <div class="sec-head">
         <span>3. Windows 桌面整理</span>
@@ -308,7 +305,6 @@
       </div>
     </div>
 
-    <!-- 4. Zone & Skins -->
     <div class="card">
       <div class="sec-head">
         <span>4. 活动范围 & 皮肤包</span>
@@ -329,7 +325,6 @@
     </div>
   </div>
 
-  <!-- Organize Preview Modal -->
   <div id="organize-modal" class="hidden">
     <div class="modal-card">
       <div class="sec-head">
@@ -346,284 +341,6 @@
     </div>
   </div>
 
-  <script>
-    const isTauri = Boolean(window.__TAURI__ && window.__TAURI__.core);
-    const invoke = isTauri ? window.__TAURI__.core.invoke : async () => null;
-
-    let kegelStealth = false;
-    let kegelVoice = false;
-    let kegelSetsCompleted = 0;
-    const KEGEL_DAILY_GOAL = 4;
-    let kegelLoopInterval = null;
-    let kegelLoopRemaining = 0;
-    let isPatrolling = true;
-    let taskQueue = [];
-    let taskTicker = null;
-    let pendingDesktopFiles = [];
-    let installedSkins = [];
-
-    function sendCmd(action, payload = {}) {
-      invoke("send_pet_command", { action, payload }).catch(() => {});
-    }
-
-    let toastTimer = null;
-    function showToast(text) {
-      const el = document.getElementById("status-toast");
-      el.textContent = text;
-      el.classList.remove("hidden");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
-    }
-
-    function getKegelOpts(msg) {
-      return {
-        reps: parseInt(document.getElementById("kegel-reps").value, 10) || 10,
-        squeezeSec: parseInt(document.getElementById("kegel-squeeze-sec").value, 10) || 3,
-        relaxSec: parseInt(document.getElementById("kegel-relax-sec").value, 10) || 3,
-        stealth: kegelStealth,
-        voice: kegelVoice,
-        msg: msg || ""
-      };
-    }
-
-    function updateKegelProgressUI() {
-      document.getElementById("kegel-done-badge").textContent = `今日 ${kegelSetsCompleted} / ${KEGEL_DAILY_GOAL} 组`;
-      document.getElementById("kegel-daily-bar").style.width = `${Math.min(100, Math.round((kegelSetsCompleted / KEGEL_DAILY_GOAL) * 100))}%`;
-      try { localStorage.setItem("petboss_kegel", JSON.stringify({ date: new Date().toDateString(), count: kegelSetsCompleted })); } catch (e) {}
-    }
-
-    function applyStealthUI() {
-      document.getElementById("btn-stealth-mode").textContent = kegelStealth ? "隐蔽模式：开" : "隐蔽模式：关";
-      document.getElementById("kegel-title").textContent = kegelStealth ? "2. 专注呼吸训练 + 打卡" : "2. 提肛运动跟练 + 打卡";
-      document.getElementById("kegel-sq-label").textContent = kegelStealth ? "吸气" : "收紧";
-      document.getElementById("kegel-start-label").textContent = kegelStealth ? "开始呼吸放松" : "开始一起做提肛";
-      document.getElementById("quick-kegel-label").textContent = kegelStealth ? "✨ 呼吸放松" : "🔥 一起提肛";
-      document.getElementById("opt-style-kegel").textContent = kegelStealth ? "✨ 呼吸放松" : "🔥 一起提肛";
-    }
-
-    function renderTaskQueue() {
-      const box = document.getElementById("task-queue-list");
-      if (taskQueue.length === 0) {
-        box.innerHTML = '<div class="muted" style="text-align:center;padding:4px 0;">暂无待办提醒</div>';
-        return;
-      }
-      box.innerHTML = "";
-      taskQueue.forEach((t) => {
-        const row = document.createElement("div");
-        row.className = "task-row";
-        const tag = t.style === "knock" ? "🐾" : (t.style === "slam" ? "💥" : "🔥");
-        const m = String(Math.floor(t.remaining / 60)).padStart(2, "0");
-        const s = String(t.remaining % 60).padStart(2, "0");
-        row.innerHTML = `<div class="task-msg">${tag} ${t.repeat === "daily" ? "🔁 " : ""}${t.msg}</div><span class="task-time">${m}:${s}</span><button data-del-task="${t.id}" class="task-del">×</button>`;
-        box.appendChild(row);
-      });
-    }
-
-    // Buttons
-    document.getElementById("chk-sound").addEventListener("change", (e) => {
-      sendCmd("set_sound", { enabled: e.target.checked });
-    });
-    document.getElementById("btn-knock").addEventListener("click", () => {
-      const msg = document.getElementById("input-task").value.trim();
-      sendCmd("knock", { msg });
-      showToast("已让小猫走近敲屏！");
-    });
-    document.getElementById("btn-slam").addEventListener("click", () => {
-      const msg = document.getElementById("input-task").value.trim();
-      sendCmd("slam", { msg });
-      showToast("已让小猫贴脸撞屏！");
-    });
-    document.getElementById("btn-quick-kegel").addEventListener("click", () => {
-      sendCmd("kegel", getKegelOpts());
-      showToast("小猫已开始带你跟练！");
-    });
-    document.getElementById("btn-kegel-start").addEventListener("click", () => {
-      sendCmd("kegel", getKegelOpts());
-      showToast("小猫已开始带你跟练！");
-    });
-    document.getElementById("btn-stealth-mode").addEventListener("click", () => {
-      kegelStealth = !kegelStealth;
-      applyStealthUI();
-    });
-    document.getElementById("btn-kegel-voice").addEventListener("click", (e) => {
-      kegelVoice = !kegelVoice;
-      e.target.textContent = kegelVoice ? "语音开" : "静音";
-    });
-    document.getElementById("select-kegel-loop").addEventListener("change", (e) => {
-      clearInterval(kegelLoopInterval);
-      const sec = parseInt(e.target.value, 10) || 0;
-      const st = document.getElementById("kegel-loop-status");
-      if (sec <= 0) { st.classList.add("hidden"); return; }
-      kegelLoopRemaining = sec;
-      st.classList.remove("hidden");
-      kegelLoopInterval = setInterval(() => {
-        kegelLoopRemaining -= 1;
-        if (kegelLoopRemaining <= 0) {
-          kegelLoopRemaining = sec;
-          sendCmd("kegel", getKegelOpts("定时循环提醒到啦，一起练一组~"));
-        }
-        st.textContent = `🔁 下次自动提醒：${Math.floor(kegelLoopRemaining / 60)}分${kegelLoopRemaining % 60}秒`;
-      }, 1000);
-    });
-
-    document.getElementById("task-queue-list").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-del-task]");
-      if (!b) return;
-      taskQueue = taskQueue.filter((t) => t.id !== b.getAttribute("data-del-task"));
-      renderTaskQueue();
-    });
-    document.getElementById("btn-set-timer").addEventListener("click", () => {
-      const delaySec = parseInt(document.getElementById("select-delay").value, 10) || 60;
-      const style = document.getElementById("select-style").value;
-      const repeat = document.getElementById("select-repeat").value;
-      const msg = document.getElementById("input-task").value.trim() || "到点啦！";
-      taskQueue.push({ id: String(Date.now()), msg, style, repeat, delaySec, remaining: delaySec });
-      if (!taskTicker) {
-        taskTicker = setInterval(() => {
-          if (taskQueue.length === 0) return;
-          const hit = [];
-          taskQueue.forEach((t) => { t.remaining -= 1; if (t.remaining <= 0) hit.push(t); });
-          if (hit.length > 0) {
-            const f = hit[0];
-            if (f.style === "knock") sendCmd("knock", { msg: f.msg });
-            else if (f.style === "slam") sendCmd("slam", { msg: f.msg });
-            else sendCmd("kegel", getKegelOpts(f.msg));
-            taskQueue = taskQueue.filter((t) => {
-              if (t.remaining <= 0) { if (t.repeat === "daily") { t.remaining = t.delaySec; return true; } return false; }
-              return true;
-            });
-          }
-          renderTaskQueue();
-        }, 1000);
-      }
-      renderTaskQueue();
-      showToast("已加入提醒队列！");
-    });
-
-    // Desktop Organizer
-    const orgModal = document.getElementById("organize-modal");
-    document.getElementById("btn-organize").addEventListener("click", async () => {
-      try {
-        const res = await invoke("scan_desktop_files");
-        const movable = (res.files || []).filter((f) => !f.protected);
-        const protectedCount = (res.files || []).length - movable.length;
-        pendingDesktopFiles = movable;
-        if (movable.length === 0) {
-          showToast("✨ 桌面已经很整洁了，没有需要整理的杂乱文件！");
-          sendCmd("bubble", { text: "✨ 桌面已经很整洁啦，不用整理~", meow: true });
-          return;
-        }
-        const listEl = document.getElementById("org-preview-list");
-        listEl.innerHTML = "";
-        movable.forEach((f, idx) => {
-          const row = document.createElement("label");
-          row.className = "org-row";
-          row.innerHTML = `<span style="display:flex;align-items:center;gap:7px;overflow:hidden;"><input type="checkbox" data-org-idx="${idx}" checked /><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</span></span><span style="font-size:10px;color:#7dd3fc;flex-shrink:0;">${f.category}</span>`;
-          listEl.appendChild(row);
-        });
-        document.getElementById("org-skip-summary").textContent =
-          `桌面路径：${res.desktop_path}（已自动保护 ${protectedCount} 个快捷方式/系统文件）`;
-        orgModal.classList.remove("hidden");
-      } catch (err) {
-        showToast(`读取桌面失败：${err}`);
-      }
-    });
-    document.getElementById("btn-org-close").addEventListener("click", () => orgModal.classList.add("hidden"));
-    document.getElementById("btn-org-cancel").addEventListener("click", () => orgModal.classList.add("hidden"));
-    document.getElementById("btn-org-confirm").addEventListener("click", async () => {
-      const selectedNames = [];
-      document.querySelectorAll("input[data-org-idx]").forEach((chk) => {
-        if (chk.checked) {
-          const f = pendingDesktopFiles[parseInt(chk.getAttribute("data-org-idx"), 10)];
-          if (f) selectedNames.push(f.name);
-        }
-      });
-      orgModal.classList.add("hidden");
-      if (selectedNames.length === 0) return;
-      try {
-        const res = await invoke("organize_desktop_files", { fileNames: selectedNames });
-        const msg = `🧹 搞定！已归类 ${res.moved_count} 个文件到 ${res.folder_count} 个文件夹！`;
-        showToast(msg);
-        sendCmd("bubble", { text: msg, meow: true });
-      } catch (err) {
-        showToast(`整理失败：${err}`);
-      }
-    });
-    document.getElementById("btn-undo-organize").addEventListener("click", async () => {
-      try {
-        const restored = await invoke("undo_last_organize");
-        const msg = restored > 0 ? `↩️ 已原样还原上次整理的 ${restored} 个文件！` : "当前没有可撤销的整理记录~";
-        showToast(msg);
-        sendCmd("bubble", { text: msg, meow: restored > 0 });
-      } catch (err) {
-        showToast(`撤销失败：${err}`);
-      }
-    });
-
-    // Zone & Patrol & Skins
-    document.getElementById("select-zone").addEventListener("change", (e) => {
-      sendCmd("set_zone", { zone: e.target.value });
-      showToast("已切换小猫活动范围！");
-    });
-    document.getElementById("btn-toggle-patrol").addEventListener("click", (e) => {
-      isPatrolling = !isPatrolling;
-      e.target.textContent = isPatrolling ? "暂停散步" : "恢复散步";
-      sendCmd("set_patrol", { enabled: isPatrolling });
-    });
-
-    async function refreshSkinsList() {
-      try {
-        installedSkins = (await invoke("list_installed_skins")) || [];
-        const sel = document.getElementById("select-skin");
-        sel.innerHTML = '<option value="default">内置：小奶橘监工</option>';
-        installedSkins.forEach((sk) => {
-          const opt = document.createElement("option");
-          opt.value = sk.id;
-          opt.textContent = `自定义：${sk.name}`;
-          sel.appendChild(opt);
-        });
-      } catch (e) {}
-    }
-    document.getElementById("select-skin").addEventListener("change", (e) => {
-      const val = e.target.value;
-      const skin = val === "default" ? null : (installedSkins.find((s) => s.id === val) || null);
-      sendCmd("set_skin", { skin });
-    });
-    document.getElementById("btn-import-skin").addEventListener("click", async () => {
-      if (!isTauri || !window.__TAURI__.dialog) return;
-      try {
-        const selected = await window.__TAURI__.dialog.open({
-          multiple: false,
-          filters: [{ name: "PetBoss 皮肤包", extensions: ["zip"] }]
-        });
-        if (!selected) return;
-        const imported = await invoke("import_skin_zip", { zipPath: selected });
-        await refreshSkinsList();
-        document.getElementById("select-skin").value = imported.id;
-        sendCmd("set_skin", { skin: imported });
-        showToast(`🎉 已导入并切换皮肤：${imported.name}`);
-      } catch (err) {
-        showToast(`导入失败：${err}`);
-      }
-    });
-
-    if (isTauri && window.__TAURI__.event) {
-      window.__TAURI__.event.listen("pet-cmd", (ev) => {
-        if (ev.payload && ev.payload.action === "kegel_completed") {
-          kegelSetsCompleted += 1;
-          updateKegelProgressUI();
-        }
-      });
-    }
-
-    // Boot
-    try {
-      const s = JSON.parse(localStorage.getItem("petboss_kegel") || "null");
-      if (s && s.date === new Date().toDateString()) kegelSetsCompleted = s.count || 0;
-    } catch (e) {}
-    updateKegelProgressUI();
-    renderTaskQueue();
-    refreshSkinsList();
-  </script>
+  <script src="settings.js"></script>
 </body>
 </html>
