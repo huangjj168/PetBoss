@@ -92,7 +92,11 @@ fn open_settings_window(app: AppHandle) {
 
 #[tauri::command]
 fn send_pet_command(app: AppHandle, action: String, payload: serde_json::Value) -> Result<(), String> {
-    let target = if action == "kegel_completed" { "settings" } else { "main" };
+    let target = if action == "kegel_completed" || action == "peek_state_changed" {
+        "settings"
+    } else {
+        "main"
+    };
     dispatch_js(&app, target, &action, payload)
 }
 
@@ -159,14 +163,18 @@ pub fn run() {
             // 3. Build System Tray
             let open_settings =
                 MenuItem::with_id(app, "open_settings", "打开控制面板", true, None::<&str>)?;
+            let toggle_peek =
+                MenuItem::with_id(app, "toggle_peek", "👀 贴边露眼 / 出来活动", true, None::<&str>)?;
             let start_kegel =
                 MenuItem::with_id(app, "start_kegel", "开始一起做提肛", true, None::<&str>)?;
             let knock_now =
                 MenuItem::with_id(app, "knock_now", "立刻敲屏提醒", true, None::<&str>)?;
             let quit_item =
                 MenuItem::with_id(app, "quit", "退出监工小宠", true, None::<&str>)?;
-            let menu =
-                Menu::with_items(app, &[&open_settings, &start_kegel, &knock_now, &quit_item])?;
+            let menu = Menu::with_items(
+                app,
+                &[&open_settings, &toggle_peek, &start_kegel, &knock_now, &quit_item],
+            )?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
@@ -183,6 +191,9 @@ pub fn run() {
                             let _ = w.unminimize();
                             let _ = w.set_focus();
                         }
+                    }
+                    "toggle_peek" => {
+                        let _ = dispatch_js(app, "main", "toggle_peek", serde_json::json!({}));
                     }
                     "start_kegel" => {
                         let _ = dispatch_js(app, "main", "kegel", serde_json::json!({}));

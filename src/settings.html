@@ -92,6 +92,8 @@
     .btn-soft-amber:hover { background: rgba(245, 158, 11, 0.35); }
     .btn-soft-green { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0; font-size: 12px; padding: 8px 10px; border-radius: 10px; }
     .btn-soft-green:hover { background: rgba(16, 185, 129, 0.35); }
+    .btn-soft-purple { background: rgba(168, 85, 247, 0.22); border: 1px solid rgba(192, 132, 252, 0.4); color: #e9d5ff; font-size: 12px; padding: 8px 10px; border-radius: 10px; font-weight: 600; }
+    .btn-soft-purple:hover { background: rgba(168, 85, 247, 0.36); }
     .btn-soft-indigo { background: rgba(99, 102, 241, 0.28); border: 1px solid rgba(129, 140, 248, 0.4); color: #e0e7ff; font-size: 12px; padding: 7px 10px; border-radius: 9px; white-space: nowrap; }
     .btn-soft-indigo:hover { background: rgba(99, 102, 241, 0.42); }
     .btn-ghost { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0; font-size: 12px; padding: 8px 10px; border-radius: 10px; white-space: nowrap; }
@@ -203,7 +205,7 @@
       <div class="title-wrap">
         <span class="dot"></span>
         <div>
-          <h1 class="title">监工小宠 · PetBoss v0.2.1</h1>
+          <h1 class="title">监工小宠 · PetBoss v0.2.2</h1>
           <p class="sub">关掉本窗口不会退出小猫，右键小猫或点右下角托盘随时再开</p>
         </div>
       </div>
@@ -305,11 +307,24 @@
       </div>
     </div>
 
+    <!-- 4. Edge Peek & Zone & Skins -->
     <div class="card">
       <div class="sec-head">
-        <span>4. 活动范围 & 皮肤包</span>
+        <span>4. 贴边露眼隐藏 & 活动范围</span>
         <button id="btn-toggle-patrol" class="btn-ghost" style="padding:4px 9px;font-size:11px;">暂停散步</button>
       </div>
+      <div class="flex-row">
+        <button id="btn-toggle-peek" class="btn-soft-purple flex-1">👀 贴边露眼隐藏</button>
+        <select id="select-peek-edge" class="field">
+          <option value="bottom" selected>底部任务栏探头</option>
+          <option value="right">右侧屏幕边缘</option>
+          <option value="left">左侧屏幕边缘</option>
+        </select>
+      </div>
+      <label class="flex-row muted" style="cursor:pointer;">
+        <input id="chk-auto-edge" type="checkbox" checked />
+        <span>把小猫拖到左/右/底边缘时自动缩进去只露眼睛</span>
+      </label>
       <select id="select-zone" class="field">
         <option value="bottom-bar" selected>底部整条自由巡逻（默认）</option>
         <option value="bottom-left">仅左下角活动</option>

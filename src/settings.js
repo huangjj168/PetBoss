@@ -26,6 +26,7 @@
   var kegelLoopInterval = null;
   var kegelLoopRemaining = 0;
   var isPatrolling = true;
+  var isPeeking = false;
   var taskQueue = [];
   var taskTicker = null;
   var pendingDesktopFiles = [];
@@ -47,6 +48,11 @@
 
   function sendCmd(action, payload) {
     safeInvoke("send_pet_command", { action: action, payload: payload || {} });
+  }
+
+  function updatePeekBtnUI() {
+    var btn = document.getElementById("btn-toggle-peek");
+    btn.textContent = isPeeking ? "🐱 叫小猫出来活动" : "👀 贴边露眼隐藏";
   }
 
   function getKegelOpts(msg) {
@@ -231,6 +237,25 @@
     });
   });
 
+  // Edge Peek Controls
+  document.getElementById("btn-toggle-peek").addEventListener("click", function () {
+    var edge = document.getElementById("select-peek-edge").value;
+    if (isPeeking) {
+      sendCmd("exit_peek", {});
+      showToast("🐱 已把小猫叫出来活动！");
+    } else {
+      sendCmd("enter_peek", { edge: edge });
+      showToast("👀 小猫已躲到边缘，只露一对眼睛暗中观察！点眼睛可叫出来");
+    }
+  });
+  document.getElementById("select-peek-edge").addEventListener("change", function (e) {
+    sendCmd("set_peek_edge", { edge: e.target.value });
+    if (isPeeking) showToast("👀 已切换小猫藏身边缘！");
+  });
+  document.getElementById("chk-auto-edge").addEventListener("change", function (e) {
+    sendCmd("set_auto_edge", { enabled: e.target.checked });
+  });
+
   document.getElementById("select-zone").addEventListener("change", function (e) {
     sendCmd("set_zone", { zone: e.target.value });
     showToast("已切换小猫活动范围！");
@@ -285,19 +310,25 @@
   });
 
   window.__onPetCmd = function (msg) {
-    if (msg && msg.action === "kegel_completed") {
+    if (!msg) return;
+    if (msg.action === "kegel_completed") {
       kegelSetsCompleted += 1;
       updateKegelProgressUI();
+    } else if (msg.action === "peek_state_changed") {
+      var p = msg.payload || {};
+      isPeeking = Boolean(p.peeking);
+      if (p.edge) document.getElementById("select-peek-edge").value = p.edge;
+      updatePeekBtnUI();
     }
   };
 
-  // Boot
   try {
     var s = JSON.parse(localStorage.getItem("petboss_kegel") || "null");
     if (s && s.date === new Date().toDateString()) kegelSetsCompleted = s.count || 0;
   } catch (e) {}
   updateKegelProgressUI();
+  updatePeekBtnUI();
   renderTaskQueue();
   refreshSkinsList();
-  showToast("✅ 控制面板已就绪，点击任意按钮即可控制小猫！");
+  showToast("✅ 控制面板已就绪（v0.2.2 已支持贴边露眼暗中观察）！");
 })();

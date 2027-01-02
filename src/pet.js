@@ -55,6 +55,12 @@
   var sleepZzzInterval = null;
   var bubbleTimeout = null;
 
+  // Edge Peek state
+  var isPeeking = false;
+  var peekEdge = "bottom"; // "bottom" | "right" | "left"
+  var autoEdgeDock = true;
+  var savedBeforePeekPos = null;
+
   var kegelActive = false;
   var kegelStealth = false;
   var kegelVoice = false;
@@ -207,19 +213,21 @@
     else if (state === "kegel_relax") { petWrapper.classList.add("anim-kegel-relax"); petImg.style.transform = ""; petImg.src = SPRITES.kegel_relax; }
   }
 
-  function clampPos(x, y) {
-    var minX = screenInfo.x + 8;
-    var maxX = screenInfo.x + Math.max(40, screenInfo.width - WIN_W - 8);
-    var minY = screenInfo.y + 8;
-    var maxY = screenInfo.y + Math.max(40, screenInfo.height - WIN_H - 48);
+  function clampPos(x, y, allowEdgeFlush) {
+    var pad = allowEdgeFlush ? 0 : 8;
+    var bottomPad = allowEdgeFlush ? 40 : 48;
+    var minX = screenInfo.x + pad;
+    var maxX = screenInfo.x + Math.max(40, screenInfo.width - WIN_W - pad);
+    var minY = screenInfo.y + pad;
+    var maxY = screenInfo.y + Math.max(40, screenInfo.height - WIN_H - bottomPad);
     return {
       x: Math.min(Math.max(minX, x), maxX),
       y: Math.min(Math.max(minY, y), maxY)
     };
   }
 
-  function moveWindowInstant(x, y) {
-    var p = clampPos(x, y);
+  function moveWindowInstant(x, y, allowEdgeFlush) {
+    var p = clampPos(x, y, allowEdgeFlush);
     petPos = p;
     safeInvoke("move_pet_window", { x: p.x, y: p.y });
   }
@@ -228,9 +236,9 @@
     if (walkAnimFrame) { cancelAnimationFrame(walkAnimFrame); walkAnimFrame = null; }
   }
 
-  function glideWindowTo(targetX, targetY, durationMs, onDone) {
+  function glideWindowTo(targetX, targetY, durationMs, onDone, allowEdgeFlush) {
     cancelWalkAnim();
-    var dst = clampPos(targetX, targetY);
+    var dst = clampPos(targetX, targetY, allowEdgeFlush);
     var sx = petPos.x, sy = petPos.y;
     var t0 = performance.now();
     var lastIpc = 0;
@@ -252,6 +260,69 @@
       }
     }
     walkAnimFrame = requestAnimationFrame(step);
+  }
+
+  // Edge Peek Engine: hide body at screen edge, show only peeking eyes
+  function notifyPeekState() {
+    safeInvoke("send_pet_command", {
+      action: "peek_state_changed",
+      payload: { peeking: isPeeking, edge: peekEdge }
+    });
+  }
+
+  function enterEdgePeek(edge) {
+    if (kegelActive) stopKegel(false);
+    stopPatrol();
+    hideBubble();
+    peekEdge = edge || peekEdge || "bottom";
+    if (!isPeeking) {
+      savedBeforePeekPos = { x: petPos.x, y: petPos.y };
+    }
+    isPeeking = true;
+
+    setPetState("idle");
+    petStage.className = "stage-peek-" + peekEdge;
+    petWrapper.className = "anim-idle peek-" + peekEdge;
+    petWrapper.title = "👀 暗中观察中 · 点一下眼睛把我叫出来";
+
+    var tx = petPos.x;
+    var ty = petPos.y;
+    if (peekEdge === "bottom") {
+      ty = screenInfo.y + screenInfo.height - WIN_H - 40;
+      tx = Math.min(Math.max(screenInfo.x + 20, petPos.x), screenInfo.x + screenInfo.width - WIN_W - 20);
+    } else if (peekEdge === "right") {
+      tx = screenInfo.x + screenInfo.width - WIN_W;
+      ty = Math.min(Math.max(screenInfo.y + 40, petPos.y), screenInfo.y + screenInfo.height - WIN_H - 60);
+    } else if (peekEdge === "left") {
+      tx = screenInfo.x;
+      ty = Math.min(Math.max(screenInfo.y + 40, petPos.y), screenInfo.y + screenInfo.height - WIN_H - 60);
+    }
+    glideWindowTo(tx, ty, 260, null, true);
+    notifyPeekState();
+  }
+
+  function exitEdgePeek(resumePatrol) {
+    if (!isPeeking) return;
+    isPeeking = false;
+    petStage.className = "";
+    petWrapper.className = "anim-idle";
+    petWrapper.title = "左键摸头/拖动 · 拖到屏幕边缘自动露眼隐藏 · 右键打开控制面板";
+    setPetState("idle");
+
+    if (savedBeforePeekPos) {
+      var backX = savedBeforePeekPos.x;
+      var backY = savedBeforePeekPos.y;
+      if (peekEdge === "right") backX = Math.min(backX, screenInfo.x + screenInfo.width - WIN_W - 48);
+      if (peekEdge === "left") backX = Math.max(backX, screenInfo.x + 48);
+      glideWindowTo(backX, backY, 280, null, false);
+    }
+    notifyPeekState();
+    if (resumePatrol !== false) {
+      playRealMeow("pet");
+      showBubble("喵！被你发现啦，继续监督你工作~", false, 2600);
+      isPatrolling = true;
+      patrolTimer = setTimeout(runAutonomousCycle, 1600);
+    }
   }
 
   function getZoneRange() {
@@ -277,7 +348,7 @@
   }
 
   function runAutonomousCycle() {
-    if (!isPatrolling || kegelActive) return;
+    if (!isPatrolling || kegelActive || isPeeking) return;
     clearTimeout(patrolTimer);
     var r = getZoneRange();
     var nextX = r.minX + Math.random() * Math.max(20, r.maxX - r.minX);
@@ -291,7 +362,7 @@
     petImg.style.transform = nextX < petPos.x ? "scaleX(-1)" : "scaleX(1)";
     setPetState("walk");
     glideWindowTo(nextX, nextY, durationMs, function () {
-      if (!isPatrolling || kegelActive) return;
+      if (!isPatrolling || kegelActive || isPeeking) return;
       var roll = Math.random();
       if (roll < 0.34) { setPetState("groom"); patrolTimer = setTimeout(runAutonomousCycle, 3400); }
       else if (roll < 0.62) { setPetState("sleep"); patrolTimer = setTimeout(runAutonomousCycle, 4200); }
@@ -301,6 +372,7 @@
   }
 
   function triggerKnock(msg) {
+    if (isPeeking) exitEdgePeek(false);
     if (kegelActive) stopKegel(false);
     stopPatrol();
     var text = msg || "咚咚咚！任务到点提醒啦~";
@@ -323,6 +395,7 @@
   }
 
   function triggerSlam(msg) {
+    if (isPeeking) exitEdgePeek(false);
     if (kegelActive) stopKegel(false);
     stopPatrol();
     var text = msg || "砰！！重要任务到点啦！";
@@ -345,6 +418,7 @@
 
   function startKegel(opts) {
     opts = opts || {};
+    if (isPeeking) exitEdgePeek(false);
     if (kegelActive) return;
     stopPatrol();
     hideBubble();
@@ -429,7 +503,8 @@
       if (s.meowPet) SFX.meowPet = joinPath(s.meowPet);
       if (s.meowAlert) SFX.meowAlert = joinPath(s.meowAlert);
     }
-    setPetState("idle");
+    if (!isPeeking) setPetState("idle");
+    else petImg.src = SPRITES.idle;
   }
 
   // Global command receiver called directly by Rust win.eval()
@@ -446,25 +521,51 @@
     else if (action === "stop_kegel") stopKegel(false);
     else if (action === "set_sound") soundEnabled = Boolean(p.enabled);
     else if (action === "set_zone") {
+      if (isPeeking) exitEdgePeek(false);
       currentZone = p.zone || "bottom-bar";
       isPatrolling = true;
       runAutonomousCycle();
     }
     else if (action === "set_patrol") {
-      isPatrolling = Boolean(p.enabled);
-      if (isPatrolling) runAutonomousCycle(); else stopPatrol();
+      if (isPeeking && p.enabled) exitEdgePeek(true);
+      else {
+        isPatrolling = Boolean(p.enabled);
+        if (isPatrolling) runAutonomousCycle(); else stopPatrol();
+      }
     }
     else if (action === "set_skin") applySkin(p.skin || null);
     else if (action === "bubble") {
+      if (isPeeking) exitEdgePeek(false);
       if (p.meow) playRealMeow("pet");
       showBubble(p.text || "", false, 4500);
     }
+    else if (action === "enter_peek") {
+      enterEdgePeek(p.edge || peekEdge);
+    }
+    else if (action === "exit_peek") {
+      exitEdgePeek(true);
+    }
+    else if (action === "toggle_peek") {
+      if (isPeeking) exitEdgePeek(true);
+      else enterEdgePeek(p.edge || peekEdge);
+    }
+    else if (action === "set_peek_edge") {
+      peekEdge = p.edge || "bottom";
+      if (isPeeking) enterEdgePeek(peekEdge);
+    }
+    else if (action === "set_auto_edge") {
+      autoEdgeDock = Boolean(p.enabled);
+    }
   };
 
-  // Drag / Petting / Right-click
+  // Drag / Petting / Click peeking eyes to pop out / Right-click to open settings
   var isDragging = false, dragMoved = false, startSX = 0, startSY = 0, startWX = 0, startWY = 0;
   petWrapper.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
+    if (isPeeking) {
+      exitEdgePeek(true);
+      return;
+    }
     isDragging = true;
     dragMoved = false;
     startSX = e.screenX;
@@ -486,16 +587,31 @@
     var dx = e.screenX - startSX;
     var dy = e.screenY - startSY;
     if (Math.hypot(dx, dy) > 4) dragMoved = true;
-    if (dragMoved) moveWindowInstant(startWX + dx, startWY + dy);
+    if (dragMoved) moveWindowInstant(startWX + dx, startWY + dy, true);
   });
   petWrapper.addEventListener("pointerup", function () {
     if (!isDragging) return;
     isDragging = false;
     petWrapper.classList.remove("dragging");
+    if (dragMoved && autoEdgeDock) {
+      var snapThreshold = 26;
+      var rightEdgeX = screenInfo.x + screenInfo.width - WIN_W;
+      var bottomEdgeY = screenInfo.y + screenInfo.height - WIN_H - 40;
+      if (petPos.x <= screenInfo.x + snapThreshold) {
+        enterEdgePeek("left");
+        return;
+      } else if (petPos.x >= rightEdgeX - snapThreshold) {
+        enterEdgePeek("right");
+        return;
+      } else if (petPos.y >= bottomEdgeY - 8) {
+        enterEdgePeek("bottom");
+        return;
+      }
+    }
     if (!dragMoved && !kegelActive) {
       spawnFloatBadge("❤️", (Math.random() - 0.5) * 32);
       playRealMeow("pet");
-      showBubble("呼噜噜~ 右键我可以打开控制面板哦！", false, 2800);
+      showBubble("呼噜噜~ 拖我到屏幕边缘就能只露眼睛偷看你哦！", false, 3000);
     }
   });
   petWrapper.addEventListener("contextmenu", function (e) {
@@ -526,12 +642,11 @@
     }
   });
 
-  // Boot synchronously first — never block on IPC!
+  // Boot synchronously first
   setPetState("idle");
-  showBubble("喵~ 监工小宠已上岗！右键点我可以随时呼出控制面板~", false, 4200);
+  showBubble("喵~ 监工小宠已上岗！拖到屏幕边缘可以只露眼睛暗中观察~", false, 4200);
   patrolTimer = setTimeout(runAutonomousCycle, 1200);
 
-  // Sync real monitor bounds in background
   safeInvoke("get_screen_info").then(function (info) {
     if (info && info.width > 0) screenInfo = info;
   });

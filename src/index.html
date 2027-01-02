@@ -28,6 +28,21 @@
       justify-content: flex-end;
       padding-bottom: 6px;
       background: transparent;
+      transition: padding 0.25s ease;
+    }
+    #pet-stage.stage-peek-bottom {
+      padding-bottom: 0;
+      align-items: center;
+    }
+    #pet-stage.stage-peek-right {
+      padding-bottom: 0;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    #pet-stage.stage-peek-left {
+      padding-bottom: 0;
+      align-items: flex-start;
+      justify-content: center;
     }
 
     .glass-box {
@@ -137,7 +152,7 @@
       align-items: center;
       justify-content: center;
       transform-origin: center bottom;
-      transition: transform 0.28s ease;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #pet-img {
       width: 100%;
@@ -153,6 +168,43 @@
     }
     .anim-kegel-relax #pet-img {
       filter: drop-shadow(0 0 16px rgba(52, 211, 153, 0.6)) drop-shadow(0 8px 12px rgba(0,0,0,0.3));
+    }
+
+    /* Edge Peek Modes: hide body cleanly, show only ears & peeking eyes */
+    #pet-wrapper.peek-bottom {
+      overflow: hidden;
+      cursor: pointer;
+    }
+    #pet-wrapper.peek-bottom #pet-visual {
+      transform-origin: center center;
+      transform: translateY(88px);
+    }
+    #pet-wrapper.peek-bottom:hover #pet-visual {
+      transform: translateY(72px);
+    }
+
+    #pet-wrapper.peek-right {
+      overflow: hidden;
+      cursor: pointer;
+    }
+    #pet-wrapper.peek-right #pet-visual {
+      transform-origin: center center;
+      transform: translateX(92px) rotate(-78deg);
+    }
+    #pet-wrapper.peek-right:hover #pet-visual {
+      transform: translateX(74px) rotate(-74deg);
+    }
+
+    #pet-wrapper.peek-left {
+      overflow: hidden;
+      cursor: pointer;
+    }
+    #pet-wrapper.peek-left #pet-visual {
+      transform-origin: center center;
+      transform: translateX(-92px) rotate(78deg);
+    }
+    #pet-wrapper.peek-left:hover #pet-visual {
+      transform: translateX(-74px) rotate(74deg);
     }
 
     @keyframes shakePet {
@@ -217,7 +269,7 @@
       <button id="btn-kegel-stop">结束本次跟练（按 Esc 隐藏）</button>
     </div>
 
-    <div id="pet-wrapper" class="anim-idle" title="左键摸头/拖动 · 右键打开控制面板">
+    <div id="pet-wrapper" class="anim-idle" title="左键摸头/拖动 · 拖到屏幕边缘自动露眼隐藏 · 右键打开控制面板">
       <div id="pet-visual">
         <img id="pet-img" src="skins/default_orange_kitten/assets/idle.webp" alt="监工小宠" />
       </div>
